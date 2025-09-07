@@ -1,0 +1,480 @@
+<!doctype html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Human Sort</title>
+  <style>
+    body { 
+      font-family: system-ui, sans-serif; 
+      margin: 0; 
+      background: #fafafa; 
+    }
+    header { 
+      padding: 12px; 
+      background: #111; 
+      color: #fff; 
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .container { 
+      padding: 12px; 
+      max-width: 720px; 
+      margin: 0 auto; 
+    }
+    .card { 
+      background: #fff; 
+      border-radius: 12px; 
+      padding: 16px; 
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08); 
+      margin-bottom: 12px;
+    }
+    .controls { 
+      display: flex; 
+      gap: 12px; 
+      justify-content: space-between; 
+      margin-top: 12px; 
+    }
+    button { 
+      padding: 12px 16px; 
+      border-radius: 8px; 
+      border: none; 
+      font-size: 16px; 
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    button:hover { 
+      transform: translateY(-1px); 
+    }
+    button.left { 
+      background: #f2dede; 
+      color: #a94442;
+      flex: 1;
+    }
+    button.left:hover { 
+      background: #ebcccc; 
+    }
+    button.right { 
+      background: #d9edf7; 
+      color: #31708f;
+      flex: 1;
+    }
+    button.right:hover { 
+      background: #c4e3f3; 
+    }
+    button.primary {
+      background: #007bff;
+      color: white;
+    }
+    button.primary:hover {
+      background: #0056b3;
+    }
+    pre { 
+      white-space: pre-wrap; 
+      word-wrap: break-word; 
+      background: #f8f9fa;
+      padding: 12px;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+    img { 
+      max-width: 100%; 
+      border-radius: 8px; 
+      margin: 8px 0; 
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    .row { 
+      display: grid; 
+      gap: 8px; 
+      grid-template-columns: 1fr 1fr; 
+    }
+    @media (max-width: 600px) { 
+      .row { grid-template-columns: 1fr; } 
+    }
+    .pill { 
+      background: #eee; 
+      border-radius: 999px; 
+      padding: 6px 10px; 
+      font-size: 12px; 
+      display: inline-block; 
+      margin-right: 6px;
+    }
+    input {
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: 16px;
+    }
+    .hidden { display: none; }
+    .sample-card {
+      position: relative;
+      touch-action: pan-y;
+      transition: transform 0.3s ease;
+    }
+    .sample-card.swiping {
+      transition: none;
+    }
+    .swipe-hint {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 48px;
+      opacity: 0;
+      transition: opacity 0.3s;
+      pointer-events: none;
+    }
+    .swipe-hint.left {
+      left: 20px;
+      color: #a94442;
+    }
+    .swipe-hint.right {
+      right: 20px;
+      color: #31708f;
+    }
+    .help-text {
+      font-size: 12px;
+      color: #666;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <b>Human Sort</b>
+    <div id="userInfo"></div>
+  </header>
+  
+  <div class="container">
+    <div class="card" id="authCard">
+      <h3>Login</h3>
+      <div class="row">
+        <input id="email" placeholder="Email" type="email" />
+        <input id="password" type="password" placeholder="Password" />
+      </div>
+      <div style="margin-top: 12px;">
+        <button id="loginBtn" class="primary">Login</button>
+      </div>
+      <div id="authMessage" style="margin-top: 8px; color: #666;"></div>
+    </div>
+
+    <div class="card hidden" id="sessionCard">
+      <h3>Select Project & Group</h3>
+      <div class="row">
+        <input id="datasetId" placeholder="Project ID" type="number" />
+        <input id="groupId" placeholder="Group ID" type="number" />
+      </div>
+      <div style="margin-top: 8px;">
+        <span class="pill" id="modePill"></span>
+        <span class="pill" id="progressPill"></span>
+      </div>
+      <button id="startBtn" class="primary" style="margin-top: 12px;">Start / Next Sample</button>
+    </div>
+
+    <div class="card hidden sample-card" id="sampleCard">
+      <div class="swipe-hint left">←</div>
+      <div class="swipe-hint right">→</div>
+      <h3>Sample</h3>
+      <div id="render"></div>
+      <div class="controls">
+        <button class="left" id="leftBtn">← Left</button>
+        <button class="right" id="rightBtn">Right →</button>
+      </div>
+      <div class="help-text">
+        Keyboard: ← / A = Left, → / D = Right<br>
+        Mobile: Swipe left or right
+      </div>
+    </div>
+
+    <div class="card hidden" id="doneCard">
+      <h3>🎉 All Done!</h3>
+      <p>You've completed all available samples for this project and group.</p>
+      <button id="backBtn" class="primary">Back to Selection</button>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      token: null,
+      isAdmin: false,
+      displayName: null,
+      datasetId: null,
+      groupId: null,
+      currentSample: null,
+      mode: null
+    };
+
+    function api(path, opts = {}) {
+      opts.headers = opts.headers || {};
+      opts.headers['Content-Type'] = 'application/json';
+      if (state.token) {
+        opts.headers['Authorization'] = 'Bearer ' + state.token;
+      }
+      return fetch(path, opts).then(r => r.json());
+    }
+
+    function showCard(cardId) {
+      document.querySelectorAll('.card').forEach(c => c.classList.add('hidden'));
+      document.getElementById(cardId).classList.remove('hidden');
+    }
+
+    function showMessage(text, isError = false) {
+      const msg = document.getElementById('authMessage');
+      msg.textContent = text;
+      msg.style.color = isError ? '#d9534f' : '#5bc0de';
+    }
+
+    // Authentication
+    document.getElementById('loginBtn').onclick = async () => {
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      
+      if (!email || !password) {
+        showMessage('Please enter email and password', true);
+        return;
+      }
+
+      try {
+        const res = await api('/auth/login', {
+          method: 'POST', 
+          body: JSON.stringify({ email, password })
+        });
+        
+        if (res.ok) {
+          state.token = res.token;
+          state.isAdmin = res.is_admin;
+          state.displayName = res.display_name;
+          
+          // Store auth info in localStorage for persistence
+          localStorage.setItem('auth_token', state.token);
+          localStorage.setItem('is_admin', state.isAdmin);
+          localStorage.setItem('display_name', state.displayName);
+          
+          // Redirect to projects page
+          window.location.href = '/static/projects.html';
+        } else {
+          showMessage(res.detail || 'Login failed', true);
+        }
+      } catch (err) {
+        showMessage('Network error', true);
+      }
+    };
+
+    // Session management
+    document.getElementById('startBtn').onclick = async () => {
+      const datasetId = parseInt(document.getElementById('datasetId').value);
+      const groupId = parseInt(document.getElementById('groupId').value);
+      
+      if (!datasetId || !groupId) {
+        alert('Please enter valid Project ID and Group ID');
+        return;
+      }
+      
+      state.datasetId = datasetId;
+      state.groupId = groupId;
+      
+      await nextSample();
+    };
+
+    document.getElementById('backBtn').onclick = () => {
+      showCard('sessionCard');
+      updateProgress();
+    };
+
+    // Sample fetching and rendering
+    async function nextSample() {
+      try {
+        const res = await api(`/label/next?dataset_id=${state.datasetId}&group_id=${state.groupId}`);
+        
+        if (res.done) {
+          showCard('doneCard');
+          return;
+        }
+        
+        state.currentSample = res.sample;
+        state.mode = res.mode;
+        
+        document.getElementById('modePill').textContent = res.mode;
+        renderSample(res.sample.payload);
+        showCard('sampleCard');
+        updateProgress();
+      } catch (err) {
+        alert('Error fetching sample: ' + err.message);
+      }
+    }
+
+    async function updateProgress() {
+      try {
+        const res = await api(`/progress/user?dataset_id=${state.datasetId}&group_id=${state.groupId}`);
+        if (res.total !== undefined) {
+          document.getElementById('progressPill').textContent = 
+            `Progress: ${res.labeled_by_me}/${res.total}`;
+        }
+      } catch (err) {
+        console.error('Error updating progress:', err);
+      }
+    }
+
+    function looksLikeImageUrl(url) {
+      if (typeof url !== 'string') return false;
+      return url.match(/\.(png|jpe?g|gif|webp|bmp|svg)(\?.*)?$/i);
+    }
+
+    function renderSample(obj) {
+      const el = document.getElementById('render');
+      el.innerHTML = '';
+      
+      // Render images from various fields
+      const candidates = [];
+      if (obj.image_url) candidates.push(obj.image_url);
+      if (obj.image) candidates.push(obj.image);
+      if (Array.isArray(obj.images)) candidates.push(...obj.images);
+      
+      // Scan all fields for image URLs
+      for (const [k, v] of Object.entries(obj)) {
+        if (typeof v === 'string' && looksLikeImageUrl(v)) {
+          candidates.push(v);
+        }
+      }
+      
+      const seen = new Set();
+      for (const url of candidates) {
+        if (typeof url === 'string' && looksLikeImageUrl(url) && !seen.has(url)) {
+          const img = document.createElement('img');
+          img.src = url;
+          img.onerror = () => img.style.display = 'none';
+          el.appendChild(img);
+          seen.add(url);
+        }
+      }
+      
+      // Always show the raw JSON
+      const pre = document.createElement('pre');
+      pre.textContent = JSON.stringify(obj, null, 2);
+      el.appendChild(pre);
+    }
+
+    // Label submission
+    async function submit(category) {
+      if (!state.currentSample) return;
+      
+      const body = {
+        sample_id: state.currentSample.id,
+        dataset_id: state.datasetId,
+        group_id: state.groupId,
+        category
+      };
+      
+      try {
+        const res = await api('/label/submit', {
+          method: 'POST', 
+          body: JSON.stringify(body)
+        });
+        
+        if (res.ok) {
+          await nextSample();
+        } else {
+          alert(res.detail || 'Submit failed');
+        }
+      } catch (err) {
+        alert('Network error: ' + err.message);
+      }
+    }
+
+    // Button controls
+    document.getElementById('leftBtn').onclick = () => submit('left');
+    document.getElementById('rightBtn').onclick = () => submit('right');
+
+    // Keyboard controls
+    window.addEventListener('keydown', (e) => {
+      if (!state.currentSample) return;
+      
+      if (['ArrowLeft', 'a', 'A'].includes(e.key)) {
+        e.preventDefault();
+        submit('left');
+      }
+      if (['ArrowRight', 'd', 'D'].includes(e.key)) {
+        e.preventDefault();
+        submit('right');
+      }
+    });
+
+    // Touch swipe controls
+    let touchStartX = null;
+    let touchStartY = null;
+    let currentTransform = 0;
+    
+    const sampleCard = document.getElementById('sampleCard');
+    const leftHint = sampleCard.querySelector('.swipe-hint.left');
+    const rightHint = sampleCard.querySelector('.swipe-hint.right');
+    
+    sampleCard.addEventListener('touchstart', (e) => {
+      if (!state.currentSample) return;
+      
+      touchStartX = e.changedTouches[0].clientX;
+      touchStartY = e.changedTouches[0].clientY;
+      currentTransform = 0;
+      
+      sampleCard.classList.add('swiping');
+    }, { passive: true });
+    
+    sampleCard.addEventListener('touchmove', (e) => {
+      if (touchStartX === null || !state.currentSample) return;
+      
+      const currentX = e.changedTouches[0].clientX;
+      const currentY = e.changedTouches[0].clientY;
+      const deltaX = currentX - touchStartX;
+      const deltaY = Math.abs(currentY - touchStartY);
+      
+      // Only handle horizontal swipes
+      if (deltaY > Math.abs(deltaX)) return;
+      
+      e.preventDefault();
+      
+      currentTransform = deltaX * 0.3;
+      sampleCard.style.transform = `translateX(${currentTransform}px) rotate(${currentTransform * 0.1}deg)`;
+      
+      // Show hints
+      const opacity = Math.min(Math.abs(deltaX) / 100, 1);
+      if (deltaX < 0) {
+        leftHint.style.opacity = opacity;
+        rightHint.style.opacity = 0;
+      } else {
+        rightHint.style.opacity = opacity;
+        leftHint.style.opacity = 0;
+      }
+    }, { passive: false });
+    
+    sampleCard.addEventListener('touchend', (e) => {
+      if (touchStartX === null || !state.currentSample) return;
+      
+      const currentX = e.changedTouches[0].clientX;
+      const deltaX = currentX - touchStartX;
+      
+      sampleCard.classList.remove('swiping');
+      sampleCard.style.transform = '';
+      leftHint.style.opacity = 0;
+      rightHint.style.opacity = 0;
+      
+      // Trigger swipe action if threshold met
+      if (Math.abs(deltaX) > 80) {
+        if (deltaX < 0) {
+          submit('left');
+        } else {
+          submit('right');
+        }
+      }
+      
+      touchStartX = null;
+      touchStartY = null;
+      currentTransform = 0;
+    }, { passive: true });
+
+    // Enter key for login
+    document.getElementById('password').addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') {
+        document.getElementById('loginBtn').click();
+      }
+    });
+  </script>
+</body>
+</html>

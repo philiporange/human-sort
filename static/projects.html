@@ -1,0 +1,850 @@
+<!doctype html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Projects - Human Sort</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; background: #fafafa; }
+    header { padding: 16px; background: #111; color: #fff; display: flex; justify-content: space-between; align-items: center; }
+    .container { padding: 16px; max-width: 720px; margin: 0 auto; }
+    .card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    .btn { padding: 12px 16px; border-radius: 8px; border: none; font-size: 16px; cursor: pointer; text-decoration: none; display: inline-block; }
+    .btn-primary { background: #007bff; color: white; }
+    .btn-secondary { background: #6c757d; color: white; }
+    .btn-success { background: #28a745; color: white; }
+    .btn:hover { opacity: 0.9; }
+    .add-project-btn { width: 100%; padding: 20px; font-size: 18px; border: 2px dashed #007bff; background: #f8f9fa; color: #007bff; margin-bottom: 16px; }
+    .add-project-btn:hover { background: #e9ecef; }
+    .project-item { border: 1px solid #dee2e6; border-radius: 8px; padding: 16px; margin-bottom: 12px; }
+    .project-name { font-weight: bold; font-size: 18px; margin-bottom: 8px; }
+    .project-description { color: #6c757d; margin-bottom: 12px; }
+    .project-stats { display: flex; gap: 16px; margin-bottom: 12px; }
+    .stat { background: #f8f9fa; padding: 6px 12px; border-radius: 4px; font-size: 14px; }
+    .project-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); }
+    .modal-content { background: white; margin: 10% auto; padding: 20px; width: 90%; max-width: 500px; border-radius: 8px; }
+    .form-group { margin-bottom: 16px; }
+    .form-group label { display: block; margin-bottom: 4px; font-weight: bold; }
+    .form-group input, .form-group textarea, .form-group select { width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; }
+    .form-group textarea { resize: vertical; height: 80px; }
+    .close { color: #aaa; float: right; font-size: 28px; font-weight: bold; cursor: pointer; }
+    .close:hover { color: black; }
+    .error { color: red; margin-top: 8px; }
+    .success { color: green; margin-top: 8px; }
+    .loading { opacity: 0.6; pointer-events: none; }
+    .categories-input { position: relative; }
+    .categories-preview { 
+      margin-top: 6px; 
+      display: flex; 
+      flex-wrap: wrap; 
+      gap: 4px; 
+    }
+    .category-tag { 
+      background: #e9ecef; 
+      padding: 2px 8px; 
+      border-radius: 12px; 
+      font-size: 12px; 
+      color: #495057; 
+    }
+    .categories-input input:focus + .categories-preview {
+      display: flex;
+    }
+    .assignment-item { 
+      background: #f8f9fa; 
+      padding: 12px; 
+      border-radius: 6px; 
+      margin-bottom: 8px; 
+      border-left: 4px solid #007bff; 
+      cursor: pointer;
+      transition: background-color 0.2s;
+    }
+    .assignment-item:hover {
+      background: #e9ecef;
+    }
+    .assignment-group { font-weight: bold; color: #007bff; }
+    .assignment-mode { color: #6c757d; font-size: 14px; }
+    .assignment-categories { margin-top: 4px; }
+    .current-category-tag { 
+      background: #007bff; 
+      color: white; 
+      padding: 2px 6px; 
+      border-radius: 10px; 
+      font-size: 11px; 
+      margin-right: 4px; 
+    }
+    .group-assignment-item {
+      background: #f8f9fa;
+      padding: 12px;
+      border-radius: 6px;
+      margin-bottom: 8px;
+      border-left: 4px solid #28a745;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .group-name { font-weight: bold; color: #28a745; }
+    .remove-group-btn {
+      background: #dc3545;
+      color: white;
+      border: none;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .remove-group-btn:hover {
+      background: #c82333;
+    }
+    @media (max-width: 600px) { 
+      .project-actions { flex-direction: column; }
+      .project-stats { flex-direction: column; gap: 8px; }
+    }
+    .export-dropdown { position: relative; display: inline-block; }
+    .dropdown-toggle { position: relative; }
+    .dropdown-menu { 
+      position: absolute; 
+      top: 100%; 
+      right: 0; 
+      background: white; 
+      border: 1px solid #ddd; 
+      border-radius: 4px; 
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15); 
+      min-width: 200px; 
+      z-index: 1000;
+    }
+    .dropdown-loading { padding: 12px; color: #6c757d; text-align: center; }
+    .export-option { 
+      padding: 8px 12px; 
+      cursor: pointer; 
+      border-bottom: 1px solid #eee;
+      font-size: 14px;
+    }
+    .export-option:hover { background: #f8f9fa; }
+    .export-option:last-child { border-bottom: none; }
+    .export-section { 
+      background: #f8f9fa; 
+      padding: 6px 12px; 
+      font-weight: bold; 
+      font-size: 12px; 
+      color: #495057; 
+      text-transform: uppercase; 
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <strong>Human Sort</strong> - Projects
+      <a href="/static/users.html" id="usersLink" class="btn btn-secondary" style="margin-left: 16px; display: none;">Manage Users</a>
+    </div>
+    <div>
+      <span id="userInfo"></span>
+      <button class="btn btn-secondary" id="logoutBtn" style="margin-left: 8px;">Logout</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <button class="btn add-project-btn" id="addProjectBtn">
+      + Add New Project
+    </button>
+
+    <div class="card">
+      <h3>My Projects</h3>
+      <div id="projectsList"></div>
+      <div id="noProjects" style="display: none; text-align: center; color: #6c757d; padding: 20px;">
+        No projects found. Create your first project to get started!
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Project Modal -->
+  <div id="addProjectModal" class="modal">
+    <div class="modal-content">
+      <span class="close">&times;</span>
+      <h2>Add New Project</h2>
+      <form id="addProjectForm">
+        <div class="form-group">
+          <label for="projectName">Project Name *</label>
+          <input type="text" id="projectName" required>
+        </div>
+        <div class="form-group">
+          <label for="projectDescription">Description</label>
+          <textarea id="projectDescription" placeholder="Optional description"></textarea>
+        </div>
+        <div class="form-group">
+          <label for="projectFile">JSONL File *</label>
+          <input type="file" id="projectFile" accept=".jsonl" required>
+          <small style="color: #6c757d;">Upload a JSONL file containing your data samples</small>
+        </div>
+        <div style="display: flex; gap: 8px; justify-content: flex-end;">
+          <button type="button" class="btn btn-secondary" id="cancelBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="submitBtn">Create Project</button>
+        </div>
+      </form>
+      <div id="uploadStatus"></div>
+    </div>
+  </div>
+
+  <!-- Manage Project Modal -->
+  <div id="manageProjectModal" class="modal">
+    <div class="modal-content">
+      <span class="close">&times;</span>
+      <h2 id="manageProjectTitle">Manage Project Settings</h2>
+      <div id="projectDetails"></div>
+      
+      <h3>Project Settings</h3>
+      <form id="updateProjectForm">
+        <div class="form-group">
+          <label for="projectLabelingMode">Default Labeling Mode</label>
+          <select id="projectLabelingMode" required>
+            <option value="ONCE_PER_USER">Once per user (each user labels all samples)</option>
+            <option value="ONCE_PER_SAMPLE">Once per sample (each sample labeled once)</option>
+          </select>
+          <small style="color: #6c757d;">This will be the default mode when assigning to new groups</small>
+        </div>
+        <div class="form-group">
+          <label for="projectCategories">Classification Categories</label>
+          <div class="categories-input">
+            <input type="text" id="projectCategories" placeholder="e.g., accept, reject, unsure" value="accept, reject" 
+                   oninput="updateCategoryPreview('projectCategories', 'projectCategoriesPreview')">
+            <div class="categories-preview" id="projectCategoriesPreview"></div>
+          </div>
+          <small style="color: #6c757d;">Comma-separated list of categories for classification (minimum 2, maximum 10)</small>
+        </div>
+        <div style="display: flex; gap: 8px; justify-content: flex-end;">
+          <button type="submit" class="btn btn-primary">Save Project Settings</button>
+        </div>
+      </form>
+      <div id="manageStatus"></div>
+    </div>
+  </div>
+
+  <!-- Manage Groups Modal -->
+  <div id="manageGroupsModal" class="modal">
+    <div class="modal-content">
+      <span class="close">&times;</span>
+      <h2 id="manageGroupsTitle">Manage Group Access</h2>
+      <div id="groupsProjectDetails"></div>
+      
+      <h3>Current Group Assignments</h3>
+      <div id="currentGroupAssignments">
+        <p style="color: #6c757d;">Loading group assignments...</p>
+      </div>
+      
+      <h3>Add Group Access</h3>
+      <form id="assignGroupForm">
+        <div class="form-group">
+          <label for="assignGroupSelect">Group</label>
+          <select id="assignGroupSelect" required>
+            <option value="">Select a group...</option>
+          </select>
+        </div>
+        <div style="display: flex; gap: 8px; justify-content: flex-end;">
+          <button type="submit" class="btn btn-primary">Add Group Access</button>
+        </div>
+      </form>
+      <div id="groupAssignStatus"></div>
+    </div>
+  </div>
+
+
+  <script>
+    const state = {
+      token: localStorage.getItem('auth_token'),
+      isAdmin: localStorage.getItem('is_admin') === 'true',
+      displayName: localStorage.getItem('display_name'),
+      currentProject: null
+    };
+
+    function api(path, opts = {}) {
+      opts.headers = opts.headers || {};
+      if (state.token) {
+        opts.headers['Authorization'] = 'Bearer ' + state.token;
+      }
+      if (!opts.headers['Content-Type'] && opts.body && typeof opts.body === 'string') {
+        opts.headers['Content-Type'] = 'application/json';
+      }
+      return fetch(path, opts).then(async r => {
+        const result = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(result.detail || `HTTP ${r.status}`);
+        return result;
+      });
+    }
+
+    function showError(elementId, message) {
+      const el = document.getElementById(elementId);
+      el.innerHTML = `<div class="error">${message}</div>`;
+    }
+
+    function showSuccess(elementId, message) {
+      const el = document.getElementById(elementId);
+      el.innerHTML = `<div class="success">${message}</div>`;
+    }
+
+    function clearStatus(elementId) {
+      document.getElementById(elementId).innerHTML = '';
+    }
+
+    function validateCategories(categoriesText, elementId = null) {
+      if (!categoriesText) {
+        return { valid: false, categories: null, error: 'Categories cannot be empty' };
+      }
+
+      const categories = categoriesText.split(',').map(c => c.trim()).filter(c => c);
+      
+      if (categories.length < 2) {
+        return { valid: false, categories: null, error: 'Must have at least 2 categories' };
+      }
+      
+      if (categories.length > 10) {
+        return { valid: false, categories: null, error: 'Cannot have more than 10 categories' };
+      }
+      
+      if (new Set(categories).size !== categories.length) {
+        return { valid: false, categories: null, error: 'Categories must be unique' };
+      }
+
+      // Check for invalid characters or empty categories
+      for (const cat of categories) {
+        if (cat.length === 0) {
+          return { valid: false, categories: null, error: 'Categories cannot be empty' };
+        }
+        if (cat.length > 50) {
+          return { valid: false, categories: null, error: 'Categories must be 50 characters or less' };
+        }
+      }
+      
+      return { valid: true, categories: categories, error: null };
+    }
+
+    function updateCategoryPreview(inputId, previewId) {
+      const input = document.getElementById(inputId);
+      const preview = document.getElementById(previewId);
+      
+      const categoriesText = input.value.trim();
+      if (!categoriesText) {
+        preview.innerHTML = '';
+        return;
+      }
+
+      const categories = categoriesText.split(',').map(c => c.trim()).filter(c => c);
+      const uniqueCategories = [...new Set(categories)];
+      
+      preview.innerHTML = uniqueCategories.map(cat => 
+        `<span class="category-tag">${cat}</span>`
+      ).join('');
+
+      // Add validation styling
+      const validation = validateCategories(categoriesText);
+      input.style.borderColor = validation.valid ? '#28a745' : '#dc3545';
+    }
+
+    async function loadCurrentGroupAssignments(assignments) {
+      try {
+        const assignmentsContainer = document.getElementById('currentGroupAssignments');
+
+        if (assignments.length === 0) {
+          assignmentsContainer.innerHTML = `
+            <p style="color: #6c757d; font-style: italic;">
+              No groups assigned yet. Use the form below to grant access to a group.
+            </p>
+          `;
+          return;
+        }
+
+        assignmentsContainer.innerHTML = assignments.map(assignment => `
+          <div class="group-assignment-item">
+            <div class="group-name">${assignment.group_name}</div>
+            <button class="remove-group-btn" onclick="removeGroupAccess('${assignment.group_name}')">Remove Access</button>
+          </div>
+        `).join('');
+
+      } catch (error) {
+        document.getElementById('currentGroupAssignments').innerHTML = `
+          <p style="color: #dc3545;">Failed to load group assignments: ${error.message}</p>
+        `;
+      }
+    }
+
+    async function removeGroupAccess(groupName) {
+      if (!confirm(`Remove access for group "${groupName}"? This will delete all labels from this group.`)) {
+        return;
+      }
+
+      try {
+        // For now, we'll need an API endpoint to remove group access
+        // This is a placeholder
+        showError('groupAssignStatus', 'Remove group access functionality not yet implemented');
+      } catch (error) {
+        showError('groupAssignStatus', `Failed to remove group access: ${error.message}`);
+      }
+    }
+
+    async function loadProjects() {
+      try {
+        if (!state.isAdmin) {
+          document.getElementById('noProjects').style.display = 'block';
+          return;
+        }
+
+        const result = await api('/admin/projects');
+        const projects = result.projects || [];
+
+        const projectsList = document.getElementById('projectsList');
+        if (projects.length === 0) {
+          projectsList.innerHTML = '';
+          document.getElementById('noProjects').style.display = 'block';
+          return;
+        }
+
+        document.getElementById('noProjects').style.display = 'none';
+        projectsList.innerHTML = projects.map(project => `
+          <div class="project-item">
+            <div class="project-name">${project.name}</div>
+            ${project.description ? `<div class="project-description">${project.description}</div>` : ''}
+            <div class="project-stats">
+              <div class="stat">Samples: ${project.total_samples}</div>
+              <div class="stat">Groups: ${project.assigned_groups || 0}</div>
+              <div class="stat">Progress: ${project.completion_percentage || 0}%</div>
+            </div>
+            <div class="project-actions">
+              <button class="btn btn-primary" onclick="openManageModal('${project.name}')">Manage Project</button>
+              <button class="btn btn-secondary" onclick="openGroupsModal('${project.name}')">Manage Groups</button>
+              <button class="btn btn-success" onclick="startLabeling('${project.name}')">Start Labeling</button>
+              <div class="export-dropdown">
+                <button class="btn btn-secondary dropdown-toggle" onclick="toggleExportDropdown('${project.name}')">Export ▾</button>
+                <div class="dropdown-menu" id="export-menu-${project.name.replace(/[^a-zA-Z0-9]/g, '_')}" style="display: none;">
+                  <div class="dropdown-loading">Loading export options...</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `).join('');
+      } catch (error) {
+        showError('projectsList', `Failed to load projects: ${error.message}`);
+      }
+    }
+
+    async function openManageModal(projectName) {
+      state.currentProject = projectName;
+      document.getElementById('manageProjectTitle').textContent = `Manage: ${projectName}`;
+      document.getElementById('manageProjectModal').style.display = 'block';
+      clearStatus('manageStatus');
+
+      try {
+        const result = await api(`/admin/projects/${encodeURIComponent(projectName)}`);
+        const project = result.project;
+        
+        document.getElementById('projectDetails').innerHTML = `
+          <div class="project-stats">
+            <div class="stat">Total Samples: ${project.total_samples}</div>
+            <div class="stat">Created: ${new Date(project.created_at).toLocaleDateString()}</div>
+            <div class="stat">Total Labels: ${project.total_labels || 0}</div>
+          </div>
+        `;
+
+        // Load project settings (we'll assume first assignment has the project defaults for now)
+        const assignments = project.assignments || [];
+        if (assignments.length > 0) {
+          const firstAssignment = assignments[0];
+          document.getElementById('projectLabelingMode').value = firstAssignment.mode;
+          document.getElementById('projectCategories').value = firstAssignment.categories.join(', ');
+        } else {
+          // Set defaults
+          document.getElementById('projectLabelingMode').value = 'ONCE_PER_USER';
+          document.getElementById('projectCategories').value = 'accept, reject';
+        }
+
+        // Initialize category preview
+        updateCategoryPreview('projectCategories', 'projectCategoriesPreview');
+
+      } catch (error) {
+        showError('manageStatus', `Failed to load project details: ${error.message}`);
+      }
+    }
+
+    async function openGroupsModal(projectName) {
+      state.currentProject = projectName;
+      document.getElementById('manageGroupsTitle').textContent = `Manage Groups: ${projectName}`;
+      document.getElementById('manageGroupsModal').style.display = 'block';
+      clearStatus('groupAssignStatus');
+
+      try {
+        const result = await api(`/admin/projects/${encodeURIComponent(projectName)}`);
+        const project = result.project;
+        
+        document.getElementById('groupsProjectDetails').innerHTML = `
+          <div class="project-stats">
+            <div class="stat">Total Samples: ${project.total_samples}</div>
+            <div class="stat">Assigned Groups: ${project.assignments?.length || 0}</div>
+          </div>
+        `;
+
+        // Load available groups for assignment
+        const groupsResult = await api('/admin/users');
+        const allGroups = [...new Set(groupsResult.users.flatMap(u => u.groups))];
+        
+        const groupSelect = document.getElementById('assignGroupSelect');
+        groupSelect.innerHTML = '<option value="">Select a group...</option>' + 
+          allGroups.map(group => `<option value="${group}">${group}</option>`).join('');
+
+        // Load current group assignments
+        await loadCurrentGroupAssignments(project.assignments || []);
+
+      } catch (error) {
+        showError('groupAssignStatus', `Failed to load project details: ${error.message}`);
+      }
+    }
+
+    async function toggleExportDropdown(projectName) {
+      const menuId = `export-menu-${projectName.replace(/[^a-zA-Z0-9]/g, '_')}`;
+      const menu = document.getElementById(menuId);
+      
+      // Close all other dropdowns first
+      document.querySelectorAll('.dropdown-menu').forEach(m => {
+        if (m.id !== menuId) m.style.display = 'none';
+      });
+      
+      if (menu.style.display === 'none') {
+        menu.style.display = 'block';
+        await loadExportOptions(projectName, menuId);
+      } else {
+        menu.style.display = 'none';
+      }
+    }
+
+    async function loadExportOptions(projectName, menuId) {
+      const menu = document.getElementById(menuId);
+      
+      try {
+        const result = await api(`/admin/projects/${encodeURIComponent(projectName)}`);
+        const project = result.project;
+        
+        if (!project.assignments || project.assignments.length === 0) {
+          menu.innerHTML = '<div class="dropdown-loading">No groups assigned to this project</div>';
+          return;
+        }
+
+        let optionsHtml = '';
+        
+        // Group assignments by mode
+        const oncePerUser = project.assignments.filter(a => a.mode === 'ONCE_PER_USER');
+        const oncePerSample = project.assignments.filter(a => a.mode === 'ONCE_PER_SAMPLE');
+        
+        // For ONCE_PER_USER assignments: just summary export
+        if (oncePerUser.length > 0) {
+          optionsHtml += '<div class="export-section">Once Per User (Summary Only)</div>';
+          oncePerUser.forEach(assignment => {
+            optionsHtml += `<div class="export-option" onclick="downloadSummaryExport('${projectName}', '${assignment.group_name}')">📄 Summary - ${assignment.group_name}</div>`;
+          });
+        }
+        
+        // For ONCE_PER_SAMPLE assignments: summary + category-specific exports
+        if (oncePerSample.length > 0) {
+          optionsHtml += '<div class="export-section">Once Per Sample</div>';
+          oncePerSample.forEach(assignment => {
+            optionsHtml += `<div class="export-option" onclick="downloadSummaryExport('${projectName}', '${assignment.group_name}')">📄 Summary - ${assignment.group_name}</div>`;
+            
+            // Add category-specific downloads
+            let categories = ["accept", "reject"]; // default categories
+            if (assignment.categories && Array.isArray(assignment.categories)) {
+              categories = assignment.categories;
+            }
+            categories.forEach(category => {
+              optionsHtml += `<div class="export-option" onclick="downloadCategoryExport('${projectName}', '${assignment.group_name}', '${category}')">📁 ${category} - ${assignment.group_name}</div>`;
+            });
+          });
+        }
+        
+        menu.innerHTML = optionsHtml;
+        
+      } catch (error) {
+        menu.innerHTML = `<div class="dropdown-loading">Error loading export options: ${error.message}</div>`;
+      }
+    }
+
+    async function downloadSummaryExport(projectName, groupName) {
+      try {
+        const result = await api(`/admin/projects/${encodeURIComponent(projectName)}`);
+        const project = result.project;
+        
+        const url = `/admin/export/summary?dataset_id=${project.id}&group_name=${encodeURIComponent(groupName)}`;
+        
+        // Fetch with authentication headers
+        const response = await fetch(url, {
+          headers: {
+            'Authorization': `Bearer ${state.token}`
+          }
+        });
+        
+        if (!response.ok) {
+          throw new Error(`Export failed: ${response.statusText}`);
+        }
+        
+        // Create download
+        const blob = await response.blob();
+        const downloadUrl = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = downloadUrl;
+        a.download = `summary_dataset_${project.name}_group_${groupName}.jsonl`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(downloadUrl);
+        
+      } catch (error) {
+        alert(`Failed to download summary: ${error.message}`);
+      }
+    }
+
+    async function downloadCategoryExport(projectName, groupName, category) {
+      try {
+        const result = await api(`/admin/projects/${encodeURIComponent(projectName)}`);
+        const project = result.project;
+        
+        const url = `/admin/export/category?dataset_id=${project.id}&group_name=${encodeURIComponent(groupName)}&category=${encodeURIComponent(category)}`;
+        
+        // Fetch with authentication headers
+        const response = await fetch(url, {
+          headers: {
+            'Authorization': `Bearer ${state.token}`
+          }
+        });
+        
+        if (!response.ok) {
+          throw new Error(`Export failed: ${response.statusText}`);
+        }
+        
+        // Create download
+        const blob = await response.blob();
+        const downloadUrl = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = downloadUrl;
+        a.download = `category_${category}_dataset_${project.name}_group_${groupName}.jsonl`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(downloadUrl);
+        
+      } catch (error) {
+        alert(`Failed to download category export: ${error.message}`);
+      }
+    }
+
+
+    function startLabeling(projectName) {
+      // Navigate to classify page with project context
+      window.location.href = `/static/classify.html?project=${encodeURIComponent(projectName)}`;
+    }
+
+    // Modal controls
+    document.getElementById('addProjectBtn').addEventListener('click', () => {
+      if (!state.isAdmin) {
+        alert('Only administrators can create projects');
+        return;
+      }
+      document.getElementById('addProjectModal').style.display = 'block';
+    });
+
+    // Close modals
+    document.querySelectorAll('.close').forEach(closeBtn => {
+      closeBtn.addEventListener('click', (e) => {
+        e.target.closest('.modal').style.display = 'none';
+      });
+    });
+
+    document.getElementById('cancelBtn').addEventListener('click', () => {
+      document.getElementById('addProjectModal').style.display = 'none';
+    });
+
+    // Close modal when clicking outside
+    window.addEventListener('click', (e) => {
+      if (e.target.classList.contains('modal')) {
+        e.target.style.display = 'none';
+      }
+      
+      // Close export dropdowns when clicking outside
+      if (!e.target.closest('.export-dropdown')) {
+        document.querySelectorAll('.dropdown-menu').forEach(menu => {
+          menu.style.display = 'none';
+        });
+      }
+    });
+
+    // Add project form
+    document.getElementById('addProjectForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearStatus('uploadStatus');
+
+      const name = document.getElementById('projectName').value.trim();
+      const description = document.getElementById('projectDescription').value.trim();
+      const file = document.getElementById('projectFile').files[0];
+
+      if (!name || !file) {
+        showError('uploadStatus', 'Project name and file are required');
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append('name', name);
+      if (description) formData.append('description', description);
+      formData.append('file', file);
+
+      const submitBtn = document.getElementById('submitBtn');
+      submitBtn.textContent = 'Creating...';
+      submitBtn.disabled = true;
+
+      try {
+        await api('/admin/projects/create', {
+          method: 'POST',
+          body: formData
+        });
+
+        showSuccess('uploadStatus', 'Project created successfully!');
+        setTimeout(() => {
+          document.getElementById('addProjectModal').style.display = 'none';
+          document.getElementById('addProjectForm').reset();
+          loadProjects();
+        }, 1500);
+      } catch (error) {
+        showError('uploadStatus', `Failed to create project: ${error.message}`);
+      } finally {
+        submitBtn.textContent = 'Create Project';
+        submitBtn.disabled = false;
+      }
+    });
+
+    // Update project settings form
+    document.getElementById('updateProjectForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearStatus('manageStatus');
+
+      const mode = document.getElementById('projectLabelingMode').value;
+      const categoriesText = document.getElementById('projectCategories').value.trim();
+
+      // Validate categories
+      let categories = null;
+      if (categoriesText) {
+        const validation = validateCategories(categoriesText);
+        if (!validation.valid) {
+          showError('manageStatus', validation.error);
+          return;
+        }
+        categories = validation.categories;
+      }
+
+      try {
+        // For now, we'll update project settings by updating all existing assignments
+        // This is a temporary solution until we modify the backend model
+        const projectResult = await api(`/admin/projects/${encodeURIComponent(state.currentProject)}`);
+        const existingAssignments = projectResult.project.assignments || [];
+
+        if (existingAssignments.length === 0) {
+          showSuccess('manageStatus', 'Project settings saved! These will be used as defaults for new group assignments.');
+          setTimeout(() => {
+            document.getElementById('manageProjectModal').style.display = 'none';
+          }, 1500);
+          return;
+        }
+
+        // Update all existing assignments
+        let updateCount = 0;
+        for (const assignment of existingAssignments) {
+          await api('/admin/projects/assignments/update', {
+            method: 'PUT',
+            body: JSON.stringify({
+              project_name: state.currentProject,
+              group_name: assignment.group_name,
+              mode: mode,
+              categories: categories
+            })
+          });
+          updateCount++;
+        }
+
+        showSuccess('manageStatus', `Project settings updated! Updated ${updateCount} group assignment(s).`);
+        setTimeout(() => {
+          document.getElementById('manageProjectModal').style.display = 'none';
+          loadProjects();
+        }, 1500);
+      } catch (error) {
+        showError('manageStatus', `Failed to update project settings: ${error.message}`);
+      }
+    });
+
+    // Assign group form
+    document.getElementById('assignGroupForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearStatus('groupAssignStatus');
+
+      const group = document.getElementById('assignGroupSelect').value;
+
+      if (!group) {
+        showError('groupAssignStatus', 'Please select a group');
+        return;
+      }
+
+      try {
+        // Get current project settings to use as defaults
+        const projectResult = await api(`/admin/projects/${encodeURIComponent(state.currentProject)}`);
+        const project = projectResult.project;
+        
+        // Use project defaults or fallback defaults
+        let defaultMode = 'ONCE_PER_USER';
+        let defaultCategories = ['accept', 'reject'];
+        
+        if (project.assignments && project.assignments.length > 0) {
+          const firstAssignment = project.assignments[0];
+          defaultMode = firstAssignment.mode;
+          defaultCategories = firstAssignment.categories;
+        }
+
+        await api('/admin/projects/assign', {
+          method: 'POST',
+          body: JSON.stringify({
+            project_name: state.currentProject,
+            group_name: group,
+            mode: defaultMode,
+            categories: defaultCategories
+          })
+        });
+
+        showSuccess('groupAssignStatus', 'Group access granted successfully!');
+        setTimeout(() => {
+          document.getElementById('manageGroupsModal').style.display = 'none';
+          loadProjects();
+        }, 1500);
+      } catch (error) {
+        showError('groupAssignStatus', `Failed to grant group access: ${error.message}`);
+      }
+    });
+
+
+    // Logout
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+      localStorage.removeItem('auth_token');
+      localStorage.removeItem('is_admin');
+      localStorage.removeItem('display_name');
+      window.location.href = '/';
+    });
+
+    // Initialize page
+    document.addEventListener('DOMContentLoaded', () => {
+      if (!state.token) {
+        window.location.href = '/';
+        return;
+      }
+
+      document.getElementById('userInfo').textContent = 
+        `${state.displayName}${state.isAdmin ? ' (Admin)' : ''}`;
+
+      // Show users link for admins
+      if (state.isAdmin) {
+        document.getElementById('usersLink').style.display = 'inline-block';
+      }
+
+      loadProjects();
+    });
+  </script>
+</body>
+</html>

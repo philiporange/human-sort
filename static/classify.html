@@ -1,0 +1,538 @@
+<!doctype html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Classify - Human Sort</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; background: #fafafa; }
+    header { padding: 16px; background: #111; color: #fff; display: flex; justify-content: space-between; align-items: center; }
+    .container { padding: 16px; max-width: 720px; margin: 0 auto; }
+    .card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    .btn { padding: 12px 16px; border-radius: 8px; border: none; font-size: 16px; cursor: pointer; text-decoration: none; display: inline-block; transition: all 0.2s; }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary { background: #007bff; color: white; }
+    .btn-secondary { background: #6c757d; color: white; }
+    .btn-success { background: #28a745; color: white; }
+    .btn.left { background: #f2dede; color: #721c24; }
+    .btn.right { background: #d9edf7; color: #31708f; }
+    .back-link { color: #007bff; text-decoration: none; margin-right: 16px; }
+    .back-link:hover { text-decoration: underline; }
+    .project-selector { margin-bottom: 16px; }
+    .project-selector select { padding: 8px; border-radius: 4px; border: 1px solid #ddd; margin-right: 8px; }
+    .sample-card { min-height: 400px; position: relative; }
+    .sample-content { margin-bottom: 16px; }
+    .sample-images img { max-width: 100%; border-radius: 8px; margin: 8px 0; }
+    .sample-json { background: #f8f9fa; padding: 16px; border-radius: 8px; }
+    .sample-json pre { white-space: pre-wrap; word-wrap: break-word; margin: 0; font-family: 'Courier New', monospace; font-size: 14px; }
+    .classification-controls { display: flex; gap: 12px; justify-content: space-between; margin-top: 16px; }
+    .classification-controls button { flex: 1; font-size: 18px; padding: 16px; font-weight: bold; }
+    .progress-info { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .progress-bar { background: #e9ecef; border-radius: 4px; height: 8px; flex: 1; margin: 0 16px; }
+    .progress-bar-fill { background: #007bff; height: 100%; border-radius: 4px; transition: width 0.3s; }
+    .status-message { text-align: center; padding: 40px; color: #6c757d; }
+    .help-text { font-size: 14px; color: #6c757d; text-align: center; margin-top: 8px; }
+    .loading { opacity: 0.6; pointer-events: none; }
+    .done-message { text-align: center; padding: 60px; }
+    .done-message h2 { color: #28a745; margin-bottom: 16px; }
+    @media (max-width: 600px) { 
+      .classification-controls { flex-direction: column; }
+      .progress-info { flex-direction: column; gap: 8px; }
+      .progress-bar { margin: 0; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <a href="/static/projects.html" class="back-link">← Back to Projects</a>
+      <strong>Human Sort</strong> - Classify
+    </div>
+    <div>
+      <span id="userInfo"></span>
+      <button class="btn btn-secondary" id="logoutBtn" style="margin-left: 8px;">Logout</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- Project Selection -->
+    <div class="card project-selector" id="projectSelector">
+      <h3>Select Project and Group</h3>
+      <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: end;">
+        <div style="flex: 1; min-width: 150px;">
+          <label for="projectSelect" style="display: block; margin-bottom: 4px;">Project:</label>
+          <select id="projectSelect">
+            <option value="">Loading projects...</option>
+          </select>
+        </div>
+        <div style="flex: 1; min-width: 150px;">
+          <label for="groupSelect" style="display: block; margin-bottom: 4px;">Group:</label>
+          <select id="groupSelect">
+            <option value="">Select project first</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" id="startClassifyBtn">Start Classifying</button>
+      </div>
+      <div id="selectionStatus"></div>
+    </div>
+
+    <!-- Progress -->
+    <div class="card" id="progressCard" style="display: none;">
+      <div class="progress-info">
+        <span id="progressText">Progress: 0/0</span>
+        <div class="progress-bar">
+          <div class="progress-bar-fill" id="progressBarFill" style="width: 0%;"></div>
+        </div>
+        <span id="modeText">Mode: -</span>
+      </div>
+    </div>
+
+    <!-- Sample Classification -->
+    <div class="card sample-card" id="sampleCard" style="display: none;">
+      <h3>Sample to Classify</h3>
+      <div class="sample-content" id="sampleContent">
+        <div class="status-message">Loading sample...</div>
+      </div>
+      <div class="classification-controls" id="classificationControls">
+        <button class="btn left" id="leftBtn">← Reject</button>
+        <button class="btn right" id="rightBtn">Accept →</button>
+      </div>
+      <div class="help-text">
+        Use keyboard: ← or A for Reject, → or D for Accept<br>
+        On mobile: Swipe left to Reject, swipe right to Accept
+      </div>
+    </div>
+
+    <!-- Completion -->
+    <div class="card" id="completionCard" style="display: none;">
+      <div class="done-message">
+        <h2>🎉 All done!</h2>
+        <p>You have completed classifying all available samples for this project and group.</p>
+        <button class="btn btn-primary" onclick="selectNewProject()">Classify Another Project</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      token: localStorage.getItem('auth_token'),
+      isAdmin: localStorage.getItem('is_admin') === 'true',
+      displayName: localStorage.getItem('display_name'),
+      projects: [],
+      userGroups: [],
+      currentProject: null,
+      currentGroup: null,
+      currentSample: null,
+      progress: { total: 0, labeled: 0 },
+      mode: null,
+      categories: ["accept", "reject"]
+    };
+
+    function api(path, opts = {}) {
+      opts.headers = opts.headers || {};
+      if (state.token) {
+        opts.headers['Authorization'] = 'Bearer ' + state.token;
+      }
+      if (!opts.headers['Content-Type'] && opts.body && typeof opts.body === 'string') {
+        opts.headers['Content-Type'] = 'application/json';
+      }
+      return fetch(path, opts).then(async r => {
+        const result = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(result.detail || `HTTP ${r.status}`);
+        return result;
+      });
+    }
+
+    function showError(elementId, message) {
+      const el = document.getElementById(elementId);
+      el.innerHTML = `<div style="color: red; margin-top: 8px;">${message}</div>`;
+    }
+
+    function showSuccess(elementId, message) {
+      const el = document.getElementById(elementId);
+      el.innerHTML = `<div style="color: green; margin-top: 8px;">${message}</div>`;
+    }
+
+    function clearStatus(elementId) {
+      document.getElementById(elementId).innerHTML = '';
+    }
+
+    function getUrlParams() {
+      const params = new URLSearchParams(window.location.search);
+      return {
+        project: params.get('project'),
+        group: params.get('group')
+      };
+    }
+
+    async function loadProjects() {
+      try {
+        let projects = [];
+        
+        if (state.isAdmin) {
+          const result = await api('/admin/projects');
+          projects = result.projects || [];
+        } else {
+          const result = await api('/user/projects');
+          projects = result.projects || [];
+        }
+
+        state.projects = projects;
+        
+        const projectSelect = document.getElementById('projectSelect');
+        if (projects.length === 0) {
+          projectSelect.innerHTML = '<option value="">No projects available</option>';
+          return;
+        }
+
+        projectSelect.innerHTML = '<option value="">Select a project...</option>' + 
+          projects.map(project => 
+            `<option value="${project.name}">${project.name} (${project.total_samples} samples)</option>`
+          ).join('');
+
+        // Auto-select if URL param provided
+        const urlParams = getUrlParams();
+        if (urlParams.project) {
+          projectSelect.value = urlParams.project;
+          await loadGroups();
+          
+          setTimeout(() => {
+            const groupSelect = document.getElementById('groupSelect');
+            const groupOptions = Array.from(groupSelect.options).filter(opt => opt.value !== '');
+            
+            if (urlParams.group) {
+              // Try to find specific group by name first, then by ID
+              const groupOption = groupOptions.find(opt => 
+                opt.dataset.name === urlParams.group || opt.value === urlParams.group
+              );
+              if (groupOption) {
+                groupSelect.value = groupOption.value;
+                startClassifying();
+              }
+            } else if (groupOptions.length === 1) {
+              // Auto-select the only available group
+              groupSelect.value = groupOptions[0].value;
+              startClassifying();
+            }
+          }, 100);
+        }
+      } catch (error) {
+        showError('selectionStatus', `Failed to load projects: ${error.message || error}`);
+      }
+    }
+
+    async function loadGroups() {
+      const projectName = document.getElementById('projectSelect').value;
+      
+      if (!projectName) {
+        document.getElementById('groupSelect').innerHTML = '<option value="">Select project first</option>';
+        return;
+      }
+
+      try {
+        // Find the selected project
+        const project = state.projects.find(p => p.name === projectName);
+        
+        if (!project) {
+          document.getElementById('groupSelect').innerHTML = '<option value="">Project not found</option>';
+          return;
+        }
+
+        // Get available groups for this project (from assignments)
+        const availableGroups = project.assignments || [];
+        
+        const groupSelect = document.getElementById('groupSelect');
+        if (availableGroups.length === 0) {
+          groupSelect.innerHTML = '<option value="">No groups assigned to this project</option>';
+          return;
+        }
+
+        groupSelect.innerHTML = '<option value="">Select a group...</option>' + 
+          availableGroups.map(assignment => 
+            `<option value="${assignment.group_id}" data-name="${assignment.group_name}" data-mode="${assignment.mode}">
+              ${assignment.group_name} (${assignment.mode})
+            </option>`
+          ).join('');
+
+      } catch (error) {
+        showError('selectionStatus', `Failed to load groups: ${error.message || error}`);
+      }
+    }
+
+    async function startClassifying() {
+      const projectName = document.getElementById('projectSelect').value;
+      const groupId = document.getElementById('groupSelect').value;
+
+
+      if (!projectName || !groupId || groupId === '') {
+        showError('selectionStatus', 'Please select both project and group');
+        return;
+      }
+
+      // Find the project to get its ID
+      const project = state.projects.find(p => p.name === projectName);
+      if (!project) {
+        showError('selectionStatus', 'Selected project not found');
+        return;
+      }
+
+      // Get group info
+      const groupOption = document.querySelector(`#groupSelect option[value="${groupId}"]`);
+      if (!groupOption) {
+        showError('selectionStatus', 'Selected group not found');
+        return;
+      }
+      const groupName = groupOption.dataset.name;
+      const mode = groupOption.dataset.mode;
+
+      const parsedGroupId = parseInt(groupId);
+      if (isNaN(parsedGroupId)) {
+        showError('selectionStatus', 'Invalid group ID');
+        return;
+      }
+
+      state.currentProject = { id: project.id, name: projectName };
+      state.currentGroup = { id: parsedGroupId, name: groupName };
+      state.mode = mode;
+
+      // Hide selector, show classification UI
+      document.getElementById('projectSelector').style.display = 'none';
+      document.getElementById('progressCard').style.display = 'block';
+      document.getElementById('sampleCard').style.display = 'block';
+
+      await loadNextSample();
+      await updateProgress();
+    }
+
+    async function loadNextSample() {
+      try {
+        const result = await api(`/label/next?dataset_id=${state.currentProject.id}&group_id=${state.currentGroup.id}`);
+
+        if (result.done) {
+          document.getElementById('sampleCard').style.display = 'none';
+          document.getElementById('completionCard').style.display = 'block';
+          return;
+        }
+
+        state.currentSample = result.sample;
+        state.mode = result.mode;
+        state.categories = result.categories || ["accept", "reject"];
+        
+        document.getElementById('modeText').textContent = `Mode: ${result.mode}`;
+        renderSample(result.sample.payload);
+        renderClassificationButtons();
+
+      } catch (error) {
+        showError('sampleContent', `Failed to load sample: ${error.message || error}`);
+      }
+    }
+
+    function renderSample(payload) {
+      const sampleContent = document.getElementById('sampleContent');
+      
+      // Clear previous content
+      sampleContent.innerHTML = '';
+
+      // Render images if present
+      const imageContainer = document.createElement('div');
+      imageContainer.className = 'sample-images';
+      
+      const candidates = [];
+      if (payload.image_url) candidates.push(payload.image_url);
+      if (payload.image) candidates.push(payload.image);
+      if (Array.isArray(payload.images)) candidates.push(...payload.images);
+      
+      // Scan for image URLs in other fields
+      for (const [key, value] of Object.entries(payload)) {
+        if (typeof value === 'string' && looksLikeImageUrl(value)) {
+          candidates.push(value);
+        }
+      }
+
+      const seen = new Set();
+      for (const url of candidates) {
+        if (typeof url === 'string' && looksLikeImageUrl(url) && !seen.has(url)) {
+          const img = document.createElement('img');
+          img.src = url;
+          img.onerror = () => img.style.display = 'none';
+          imageContainer.appendChild(img);
+          seen.add(url);
+        }
+      }
+
+      if (imageContainer.children.length > 0) {
+        sampleContent.appendChild(imageContainer);
+      }
+
+      // Render JSON
+      const jsonContainer = document.createElement('div');
+      jsonContainer.className = 'sample-json';
+      const pre = document.createElement('pre');
+      pre.textContent = JSON.stringify(payload, null, 2);
+      jsonContainer.appendChild(pre);
+      sampleContent.appendChild(jsonContainer);
+    }
+
+    function looksLikeImageUrl(url) {
+      if (typeof url !== 'string') return false;
+      return url.match(/\.(png|jpe?g|gif|webp|bmp|svg)(\?.*)?$/i);
+    }
+
+    function renderClassificationButtons() {
+      const controlsContainer = document.getElementById('classificationControls');
+      controlsContainer.innerHTML = '';
+      
+      // Create buttons for each category
+      state.categories.forEach((category, index) => {
+        const button = document.createElement('button');
+        button.className = 'btn';
+        button.textContent = category.charAt(0).toUpperCase() + category.slice(1);
+        button.onclick = () => submitClassification(category);
+        
+        // Add keyboard shortcut number
+        if (index < 9) {
+          const shortcut = index + 1;
+          button.textContent += ` (${shortcut})`;
+          button.dataset.shortcut = shortcut.toString();
+        }
+        
+        controlsContainer.appendChild(button);
+      });
+      
+      // Update help text
+      const helpText = document.querySelector('.help-text');
+      let helpContent = 'Use keyboard: ';
+      
+      if (state.categories.length === 2) {
+        helpContent += '← or A for ' + state.categories[0] + ', → or D for ' + state.categories[1];
+        helpContent += '<br>On mobile: Swipe left for ' + state.categories[0] + ', swipe right for ' + state.categories[1];
+      } else {
+        helpContent += 'Number keys 1-' + Math.min(state.categories.length, 9) + ' for categories';
+        helpContent += '<br>On mobile: Tap the buttons above';
+      }
+      
+      helpText.innerHTML = helpContent;
+    }
+
+    async function submitClassification(category) {
+      if (!state.currentSample) return;
+
+      try {
+        await api('/label/submit', {
+          method: 'POST',
+          body: JSON.stringify({
+            sample_id: state.currentSample.id,
+            dataset_id: state.currentProject.id,
+            group_id: state.currentGroup.id,
+            category: category
+          })
+        });
+
+        await loadNextSample();
+        await updateProgress();
+
+      } catch (error) {
+        alert(`Failed to submit classification: ${error.message || error}`);
+      }
+    }
+
+    async function updateProgress() {
+      try {
+        const result = await api(`/progress/user?dataset_id=${state.currentProject.id}&group_id=${state.currentGroup.id}`);
+        state.progress = { total: result.total, labeled: result.labeled_by_me };
+
+        document.getElementById('progressText').textContent = 
+          `Progress: ${state.progress.labeled}/${state.progress.total}`;
+        
+        const percentage = state.progress.total > 0 ? (state.progress.labeled / state.progress.total) * 100 : 0;
+        document.getElementById('progressBarFill').style.width = `${percentage}%`;
+
+      } catch (error) {
+        console.error('Failed to update progress:', error.message || error);
+      }
+    }
+
+    function selectNewProject() {
+      document.getElementById('projectSelector').style.display = 'block';
+      document.getElementById('progressCard').style.display = 'none';
+      document.getElementById('sampleCard').style.display = 'none';
+      document.getElementById('completionCard').style.display = 'none';
+      
+      state.currentProject = null;
+      state.currentGroup = null;
+      state.currentSample = null;
+    }
+
+    // Event listeners
+    document.getElementById('projectSelect').addEventListener('change', loadGroups);
+    document.getElementById('startClassifyBtn').addEventListener('click', startClassifying);
+
+    // Keyboard controls
+    window.addEventListener('keydown', (e) => {
+      if (!state.currentSample) return;
+      
+      // Handle two-category mode with arrow keys/A/D
+      if (state.categories.length === 2) {
+        if (['ArrowLeft', 'a', 'A'].includes(e.key)) {
+          e.preventDefault();
+          submitClassification(state.categories[0]);
+        } else if (['ArrowRight', 'd', 'D'].includes(e.key)) {
+          e.preventDefault();
+          submitClassification(state.categories[1]);
+        }
+      }
+      
+      // Handle numeric keys for any number of categories
+      if (e.key >= '1' && e.key <= '9') {
+        const categoryIndex = parseInt(e.key) - 1;
+        if (categoryIndex < state.categories.length) {
+          e.preventDefault();
+          submitClassification(state.categories[categoryIndex]);
+        }
+      }
+    });
+
+    // Touch swipe controls (only works for 2 categories)
+    let touchStartX = null;
+    const sampleCard = document.getElementById('sampleCard');
+    
+    sampleCard.addEventListener('touchstart', (e) => {
+      if (state.categories.length === 2) {
+        touchStartX = e.changedTouches[0].screenX;
+      }
+    }, { passive: true });
+    
+    sampleCard.addEventListener('touchend', (e) => {
+      if (touchStartX === null || !state.currentSample || state.categories.length !== 2) return;
+      
+      const dx = e.changedTouches[0].screenX - touchStartX;
+      if (dx < -50) {
+        submitClassification(state.categories[0]); // Swipe left = first category
+      } else if (dx > 50) {
+        submitClassification(state.categories[1]); // Swipe right = second category
+      }
+      touchStartX = null;
+    }, { passive: true });
+
+    // Logout
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+      localStorage.removeItem('auth_token');
+      localStorage.removeItem('is_admin');
+      localStorage.removeItem('display_name');
+      window.location.href = '/';
+    });
+
+    // Initialize page
+    document.addEventListener('DOMContentLoaded', () => {
+      if (!state.token) {
+        window.location.href = '/';
+        return;
+      }
+
+      document.getElementById('userInfo').textContent = 
+        `${state.displayName}${state.isAdmin ? ' (Admin)' : ''}`;
+
+      loadProjects();
+    });
+  </script>
+</body>
+</html>

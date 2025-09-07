@@ -1,0 +1,384 @@
+<!doctype html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>User Management - Human Sort</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; background: #fafafa; }
+    header { padding: 16px; background: #111; color: #fff; display: flex; justify-content: space-between; align-items: center; }
+    .container { padding: 16px; max-width: 720px; margin: 0 auto; }
+    .card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    .btn { padding: 12px 16px; border-radius: 8px; border: none; font-size: 16px; cursor: pointer; text-decoration: none; display: inline-block; }
+    .btn-primary { background: #007bff; color: white; }
+    .btn-secondary { background: #6c757d; color: white; }
+    .btn-success { background: #28a745; color: white; }
+    .btn-warning { background: #ffc107; color: black; }
+    .btn:hover { opacity: 0.9; }
+    .user-item { border: 1px solid #dee2e6; border-radius: 8px; padding: 16px; margin-bottom: 12px; }
+    .user-name { font-weight: bold; font-size: 18px; margin-bottom: 4px; }
+    .user-email { color: #6c757d; margin-bottom: 8px; }
+    .user-groups { margin-bottom: 12px; }
+    .group-pill { background: #e9ecef; padding: 4px 8px; border-radius: 12px; font-size: 12px; margin-right: 6px; }
+    .user-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); }
+    .modal-content { background: white; margin: 10% auto; padding: 20px; width: 90%; max-width: 500px; border-radius: 8px; }
+    .form-group { margin-bottom: 16px; }
+    .form-group label { display: block; margin-bottom: 4px; font-weight: bold; }
+    .form-group input, .form-group select { width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; }
+    .close { color: #aaa; float: right; font-size: 28px; font-weight: bold; cursor: pointer; }
+    .close:hover { color: black; }
+    .error { color: red; margin-top: 8px; }
+    .success { color: green; margin-top: 8px; }
+    .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; margin-bottom: 16px; }
+    .stat-card { background: #f8f9fa; padding: 16px; border-radius: 8px; text-align: center; }
+    .stat-number { font-size: 24px; font-weight: bold; color: #007bff; }
+    .stat-label { font-size: 14px; color: #6c757d; }
+    .back-link { color: #007bff; text-decoration: none; margin-right: 16px; }
+    .back-link:hover { text-decoration: underline; }
+    .credentials-display { background: #f8f9fa; padding: 12px; border-radius: 4px; font-family: monospace; font-size: 14px; margin-top: 8px; }
+    @media (max-width: 600px) { 
+      .user-actions { flex-direction: column; }
+      .stats-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <a href="/static/projects.html" class="back-link">← Back to Projects</a>
+      <strong>Human Sort</strong> - User Management
+    </div>
+    <div>
+      <span id="userInfo"></span>
+      <button class="btn btn-secondary" id="logoutBtn" style="margin-left: 8px;">Logout</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- Statistics -->
+    <div class="card">
+      <h3>User Statistics</h3>
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-number" id="totalUsers">0</div>
+          <div class="stat-label">Total Users</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-number" id="totalGroups">0</div>
+          <div class="stat-label">Groups</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-number" id="adminUsers">0</div>
+          <div class="stat-label">Admins</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- User Management Actions -->
+    <div class="card">
+      <h3>User Management</h3>
+      <div style="display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px;">
+        <button class="btn btn-primary" id="generateUsersBtn">Generate Users</button>
+        <button class="btn btn-secondary" id="createGroupBtn">Create Group</button>
+      </div>
+    </div>
+
+    <!-- Users List -->
+    <div class="card">
+      <h3>All Users</h3>
+      <div id="usersList"></div>
+      <div id="noUsers" style="display: none; text-align: center; color: #6c757d; padding: 20px;">
+        No users found.
+      </div>
+    </div>
+  </div>
+
+  <!-- Generate Users Modal -->
+  <div id="generateUsersModal" class="modal">
+    <div class="modal-content">
+      <span class="close">&times;</span>
+      <h2>Generate Users</h2>
+      <form id="generateUsersForm">
+        <div class="form-group">
+          <label for="userCount">Number of Users *</label>
+          <input type="number" id="userCount" min="1" max="100" value="5" required>
+          <small style="color: #6c757d;">Create 1-100 users at once</small>
+        </div>
+        <div class="form-group">
+          <label for="groupName">Group Name *</label>
+          <input type="text" id="groupName" value="default" required>
+          <small style="color: #6c757d;">Users will be added to this group</small>
+        </div>
+        <div class="form-group">
+          <label for="baseUsername">Base Username *</label>
+          <input type="text" id="baseUsername" value="labeler" required>
+          <small style="color: #6c757d;">Users will be named: labeler1, labeler2, etc.</small>
+        </div>
+        <div style="display: flex; gap: 8px; justify-content: flex-end;">
+          <button type="button" class="btn btn-secondary" id="cancelGenerateBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="submitGenerateBtn">Generate Users</button>
+        </div>
+      </form>
+      <div id="generateStatus"></div>
+      <div id="generatedCredentials" style="display: none;">
+        <h4>Generated User Credentials:</h4>
+        <div id="credentialsList"></div>
+        <button class="btn btn-secondary" onclick="copyCredentials()">Copy All Credentials</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create Group Modal -->
+  <div id="createGroupModal" class="modal">
+    <div class="modal-content">
+      <span class="close">&times;</span>
+      <h2>Create Group</h2>
+      <form id="createGroupForm">
+        <div class="form-group">
+          <label for="newGroupName">Group Name *</label>
+          <input type="text" id="newGroupName" required>
+        </div>
+        <div style="display: flex; gap: 8px; justify-content: flex-end;">
+          <button type="button" class="btn btn-secondary" id="cancelGroupBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="submitGroupBtn">Create Group</button>
+        </div>
+      </form>
+      <div id="groupStatus"></div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      token: localStorage.getItem('auth_token'),
+      isAdmin: localStorage.getItem('is_admin') === 'true',
+      displayName: localStorage.getItem('display_name'),
+      users: [],
+      generatedCredentials: []
+    };
+
+    function api(path, opts = {}) {
+      opts.headers = opts.headers || {};
+      if (state.token) {
+        opts.headers['Authorization'] = 'Bearer ' + state.token;
+      }
+      if (!opts.headers['Content-Type'] && opts.body && typeof opts.body === 'string') {
+        opts.headers['Content-Type'] = 'application/json';
+      }
+      return fetch(path, opts).then(async r => {
+        const result = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(result.detail || `HTTP ${r.status}`);
+        return result;
+      });
+    }
+
+    function showError(elementId, message) {
+      const el = document.getElementById(elementId);
+      el.innerHTML = `<div class="error">${message}</div>`;
+    }
+
+    function showSuccess(elementId, message) {
+      const el = document.getElementById(elementId);
+      el.innerHTML = `<div class="success">${message}</div>`;
+    }
+
+    function clearStatus(elementId) {
+      document.getElementById(elementId).innerHTML = '';
+    }
+
+    async function loadUsers() {
+      try {
+        const result = await api('/admin/users');
+        state.users = result.users || [];
+
+        updateStatistics();
+        renderUsersList();
+      } catch (error) {
+        showError('usersList', `Failed to load users: ${error.message}`);
+      }
+    }
+
+    function updateStatistics() {
+      const users = state.users;
+      const groups = [...new Set(users.flatMap(u => u.groups))];
+      const admins = users.filter(u => u.is_admin);
+
+      document.getElementById('totalUsers').textContent = users.length;
+      document.getElementById('totalGroups').textContent = groups.length;
+      document.getElementById('adminUsers').textContent = admins.length;
+    }
+
+    function renderUsersList() {
+      const usersList = document.getElementById('usersList');
+      const users = state.users;
+
+      if (users.length === 0) {
+        usersList.innerHTML = '';
+        document.getElementById('noUsers').style.display = 'block';
+        return;
+      }
+
+      document.getElementById('noUsers').style.display = 'none';
+      usersList.innerHTML = users.map(user => `
+        <div class="user-item">
+          <div class="user-name">${user.display_name} ${user.is_admin ? '(Admin)' : ''}</div>
+          <div class="user-email">${user.email}</div>
+          <div class="user-groups">
+            Groups: ${user.groups.map(group => `<span class="group-pill">${group}</span>`).join('') || '<span class="group-pill">None</span>'}
+          </div>
+          <div class="user-actions">
+            <button class="btn btn-secondary" onclick="manageUserGroups(${user.id})">Manage Groups</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function manageUserGroups(userId) {
+      // For now, just show an alert. This could be expanded to a full modal
+      const user = state.users.find(u => u.id === userId);
+      alert(`Managing groups for ${user.display_name}. This feature can be expanded in the future.`);
+    }
+
+    function copyCredentials() {
+      const text = state.generatedCredentials.map(cred => 
+        `Email: ${cred.email}\nPassword: ${cred.password}`
+      ).join('\n\n');
+      
+      navigator.clipboard.writeText(text).then(() => {
+        alert('Credentials copied to clipboard!');
+      }).catch(() => {
+        alert('Failed to copy credentials. Please copy manually.');
+      });
+    }
+
+    // Modal controls
+    document.getElementById('generateUsersBtn').addEventListener('click', () => {
+      document.getElementById('generateUsersModal').style.display = 'block';
+    });
+
+    document.getElementById('createGroupBtn').addEventListener('click', () => {
+      document.getElementById('createGroupModal').style.display = 'block';
+    });
+
+    // Close modals
+    document.querySelectorAll('.close').forEach(closeBtn => {
+      closeBtn.addEventListener('click', (e) => {
+        e.target.closest('.modal').style.display = 'none';
+      });
+    });
+
+    document.getElementById('cancelGenerateBtn').addEventListener('click', () => {
+      document.getElementById('generateUsersModal').style.display = 'none';
+    });
+
+    document.getElementById('cancelGroupBtn').addEventListener('click', () => {
+      document.getElementById('createGroupModal').style.display = 'none';
+    });
+
+    // Generate users form
+    document.getElementById('generateUsersForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearStatus('generateStatus');
+
+      const count = parseInt(document.getElementById('userCount').value);
+      const groupName = document.getElementById('groupName').value.trim();
+      const baseUsername = document.getElementById('baseUsername').value.trim();
+
+      const submitBtn = document.getElementById('submitGenerateBtn');
+      submitBtn.textContent = 'Generating...';
+      submitBtn.disabled = true;
+
+      try {
+        const result = await api('/admin/users/generate', {
+          method: 'POST',
+          body: JSON.stringify({
+            count: count,
+            group_name: groupName,
+            base_username: baseUsername
+          })
+        });
+
+        showSuccess('generateStatus', `Generated ${result.users_created} users successfully!`);
+        
+        // Show credentials
+        state.generatedCredentials = result.users;
+        document.getElementById('credentialsList').innerHTML = result.users.map(user => `
+          <div class="credentials-display">
+            <strong>${user.display_name}</strong><br>
+            Email: ${user.email}<br>
+            Password: ${user.password}
+          </div>
+        `).join('');
+        document.getElementById('generatedCredentials').style.display = 'block';
+
+        // Reload users list
+        await loadUsers();
+      } catch (error) {
+        showError('generateStatus', `Failed to generate users: ${error.message}`);
+      } finally {
+        submitBtn.textContent = 'Generate Users';
+        submitBtn.disabled = false;
+      }
+    });
+
+    // Create group form
+    document.getElementById('createGroupForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearStatus('groupStatus');
+
+      const name = document.getElementById('newGroupName').value.trim();
+
+      const submitBtn = document.getElementById('submitGroupBtn');
+      submitBtn.textContent = 'Creating...';
+      submitBtn.disabled = true;
+
+      try {
+        await api('/admin/groups', {
+          method: 'POST',
+          body: JSON.stringify({ name })
+        });
+
+        showSuccess('groupStatus', 'Group created successfully!');
+        document.getElementById('createGroupForm').reset();
+        
+        setTimeout(() => {
+          document.getElementById('createGroupModal').style.display = 'none';
+        }, 1500);
+      } catch (error) {
+        showError('groupStatus', `Failed to create group: ${error.message}`);
+      } finally {
+        submitBtn.textContent = 'Create Group';
+        submitBtn.disabled = false;
+      }
+    });
+
+    // Close modal when clicking outside
+    window.addEventListener('click', (e) => {
+      if (e.target.classList.contains('modal')) {
+        e.target.style.display = 'none';
+      }
+    });
+
+    // Logout
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+      localStorage.removeItem('auth_token');
+      localStorage.removeItem('is_admin');
+      localStorage.removeItem('display_name');
+      window.location.href = '/';
+    });
+
+    // Initialize page
+    document.addEventListener('DOMContentLoaded', () => {
+      if (!state.token || !state.isAdmin) {
+        alert('Admin access required');
+        window.location.href = '/';
+        return;
+      }
+
+      document.getElementById('userInfo').textContent = 
+        `${state.displayName} (Admin)`;
+
+      loadUsers();
+    });
+  </script>
+</body>
+</html>
