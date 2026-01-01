@@ -149,7 +149,6 @@
 
   <script>
     const state = {
-      token: localStorage.getItem('auth_token'),
       isAdmin: localStorage.getItem('is_admin') === 'true',
       displayName: localStorage.getItem('display_name'),
       users: [],
@@ -158,9 +157,7 @@
 
     function api(path, opts = {}) {
       opts.headers = opts.headers || {};
-      if (state.token) {
-        opts.headers['Authorization'] = 'Bearer ' + state.token;
-      }
+      opts.credentials = 'include';
       if (!opts.headers['Content-Type'] && opts.body && typeof opts.body === 'string') {
         opts.headers['Content-Type'] = 'application/json';
       }
@@ -359,25 +356,28 @@
     });
 
     // Logout
-    document.getElementById('logoutBtn').addEventListener('click', () => {
-      localStorage.removeItem('auth_token');
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      await api('/auth/logout', { method: 'POST' }).catch(() => {});
       localStorage.removeItem('is_admin');
       localStorage.removeItem('display_name');
       window.location.href = '/';
     });
 
     // Initialize page
-    document.addEventListener('DOMContentLoaded', () => {
-      if (!state.token || !state.isAdmin) {
-        alert('Admin access required');
+    document.addEventListener('DOMContentLoaded', async () => {
+      try {
+        const me = await api('/auth/me');
+        if (!me.is_admin) {
+          alert('Admin access required');
+          window.location.href = '/';
+          return;
+        }
+        document.getElementById('userInfo').textContent =
+          `${state.displayName} (Admin)`;
+        loadUsers();
+      } catch (e) {
         window.location.href = '/';
-        return;
       }
-
-      document.getElementById('userInfo').textContent = 
-        `${state.displayName} (Admin)`;
-
-      loadUsers();
     });
   </script>
 </body>

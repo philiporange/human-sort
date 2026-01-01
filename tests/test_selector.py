@@ -1,23 +1,21 @@
-"""
-Tests for Human Sort sample selection logic.
-"""
+"""Tests for Human Sort sample selection logic."""
 
 import pytest
 import json
 from peewee import SqliteDatabase
-from src.human_sort.models import (
-    User, Group, Dataset, Sample, Label, Cursor
+from human_sort.models import (
+    User, Session, Group, Dataset, Sample, Label, Cursor
 )
-from src.human_sort.selector import next_sample_for
-from src.human_sort.auth import hash_password
+from human_sort.selector import next_sample_for
+from human_sort.auth import hash_password
 
-# Use an in-memory database for testing
 test_db = SqliteDatabase(':memory:')
+
 
 @pytest.fixture
 def setup_test_db():
     """Setup test database with test data."""
-    models = [User, Group, Dataset, Sample, Label, Cursor]
+    models = [User, Session, Group, Dataset, Sample, Label, Cursor]
     
     for model in models:
         model.bind(test_db)

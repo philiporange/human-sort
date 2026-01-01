@@ -250,7 +250,6 @@
 
   <script>
     const state = {
-      token: localStorage.getItem('auth_token'),
       isAdmin: localStorage.getItem('is_admin') === 'true',
       displayName: localStorage.getItem('display_name'),
       currentProject: null
@@ -258,9 +257,7 @@
 
     function api(path, opts = {}) {
       opts.headers = opts.headers || {};
-      if (state.token) {
-        opts.headers['Authorization'] = 'Bearer ' + state.token;
-      }
+      opts.credentials = 'include';
       if (!opts.headers['Content-Type'] && opts.body && typeof opts.body === 'string') {
         opts.headers['Content-Type'] = 'application/json';
       }
@@ -570,18 +567,12 @@
         
         const url = `/admin/export/summary?dataset_id=${project.id}&group_name=${encodeURIComponent(groupName)}`;
         
-        // Fetch with authentication headers
-        const response = await fetch(url, {
-          headers: {
-            'Authorization': `Bearer ${state.token}`
-          }
-        });
-        
+        const response = await fetch(url, { credentials: 'include' });
+
         if (!response.ok) {
           throw new Error(`Export failed: ${response.statusText}`);
         }
-        
-        // Create download
+
         const blob = await response.blob();
         const downloadUrl = window.URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -604,18 +595,12 @@
         
         const url = `/admin/export/category?dataset_id=${project.id}&group_name=${encodeURIComponent(groupName)}&category=${encodeURIComponent(category)}`;
         
-        // Fetch with authentication headers
-        const response = await fetch(url, {
-          headers: {
-            'Authorization': `Bearer ${state.token}`
-          }
-        });
-        
+        const response = await fetch(url, { credentials: 'include' });
+
         if (!response.ok) {
           throw new Error(`Export failed: ${response.statusText}`);
         }
-        
-        // Create download
+
         const blob = await response.blob();
         const downloadUrl = window.URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -821,29 +806,31 @@
 
 
     // Logout
-    document.getElementById('logoutBtn').addEventListener('click', () => {
-      localStorage.removeItem('auth_token');
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      await api('/auth/logout', { method: 'POST' }).catch(() => {});
       localStorage.removeItem('is_admin');
       localStorage.removeItem('display_name');
       window.location.href = '/';
     });
 
     // Initialize page
-    document.addEventListener('DOMContentLoaded', () => {
-      if (!state.token) {
+    document.addEventListener('DOMContentLoaded', async () => {
+      try {
+        const me = await api('/auth/me');
+        state.isAdmin = me.is_admin;
+        state.displayName = me.display_name;
+
+        document.getElementById('userInfo').textContent =
+          `${state.displayName}${state.isAdmin ? ' (Admin)' : ''}`;
+
+        if (state.isAdmin) {
+          document.getElementById('usersLink').style.display = 'inline-block';
+        }
+
+        loadProjects();
+      } catch (e) {
         window.location.href = '/';
-        return;
       }
-
-      document.getElementById('userInfo').textContent = 
-        `${state.displayName}${state.isAdmin ? ' (Admin)' : ''}`;
-
-      // Show users link for admins
-      if (state.isAdmin) {
-        document.getElementById('usersLink').style.display = 'inline-block';
-      }
-
-      loadProjects();
     });
   </script>
 </body>

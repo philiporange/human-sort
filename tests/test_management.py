@@ -1,28 +1,24 @@
-"""
-Tests for Human Sort management functionality.
-"""
+"""Tests for Human Sort management functionality."""
 
 import pytest
-import tempfile
-import os
 from peewee import SqliteDatabase
-from src.human_sort.models import (
-    User, Group, GroupMembership, Dataset, Sample, Label, 
+from human_sort.models import (
+    User, Session, Group, GroupMembership, Dataset, Sample, Label,
     DatasetGroupAssignment, Cursor
 )
-from src.human_sort.management import (
+from human_sort.management import (
     generate_secure_password, generate_username, create_labeling_users,
     create_project_from_jsonl, assign_project_to_group, get_project_info,
     list_projects
 )
 
-# Use an in-memory database for testing
 test_db = SqliteDatabase(':memory:')
+
 
 @pytest.fixture
 def setup_test_db():
     """Setup test database with all tables."""
-    models = [User, Group, GroupMembership, Dataset, Sample, Label, 
+    models = [User, Session, Group, GroupMembership, Dataset, Sample, Label,
               DatasetGroupAssignment, Cursor]
     
     for model in models:

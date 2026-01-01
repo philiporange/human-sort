@@ -1,1 +1,0 @@
-"""Human Sort - A human-in-the-loop data labeling web application."""

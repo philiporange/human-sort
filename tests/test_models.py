@@ -1,25 +1,20 @@
-"""
-Tests for Human Sort models.
-"""
+"""Tests for Human Sort models."""
 
 import pytest
-import tempfile
-import os
 from peewee import SqliteDatabase
-from src.human_sort.models import (
-    User, Group, GroupMembership, Dataset, Sample, Label, 
+from human_sort.models import (
+    User, Session, Group, GroupMembership, Dataset, Sample, Label,
     DatasetGroupAssignment, Cursor
 )
-from src.human_sort.auth import hash_password
+from human_sort.auth import hash_password
 
-# Use an in-memory database for testing
 test_db = SqliteDatabase(':memory:')
+
 
 @pytest.fixture
 def setup_test_db():
     """Setup test database with all tables."""
-    # Bind models to test database
-    models = [User, Group, GroupMembership, Dataset, Sample, Label, 
+    models = [User, Session, Group, GroupMembership, Dataset, Sample, Label,
               DatasetGroupAssignment, Cursor]
     
     for model in models:
