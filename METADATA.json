@@ -1,0 +1,92 @@
+{
+  "name": "human-sort",
+  "short_description": "A lightweight web application for human-in-the-loop data labeling with JSONL dataset support and mobile-friendly swipe gestures.",
+  "long_description": "Human Sort is a web-based data labeling platform designed for collaborative human-in-the-loop workflows. It enables users to upload datasets in JSONL format, where each line is treated as an individual sample. The application provides a mobile-friendly interface with swipe gesture support for binary and multi-category classification tasks. It supports two distinct labeling modes: ONCE_PER_USER (where each user labels every sample once) and ONCE_PER_SAMPLE (where each sample receives labels from any available user). The platform features user account management with admin and standard user roles, group-based organization for managing labelers, progress tracking for monitoring labeling completion, and export functionality to retrieve labeled data back in JSONL format.",
+  "keywords": [
+    "data-labeling",
+    "human-in-the-loop",
+    "crowdsourcing",
+    "web-application",
+    "fastapi",
+    "sqlite",
+    "jsonl",
+    "classification",
+    "annotation",
+    "collaborative-labeling",
+    "python",
+    "user-management",
+    "mobile-friendly"
+  ],
+  "primary_language": "Python",
+  "languages": [
+    "Python",
+    "JavaScript",
+    "HTML",
+    "CSS"
+  ],
+  "frameworks": [
+    "FastAPI",
+    "Uvicorn",
+    "Peewee ORM",
+    "Passlib",
+    "Pydantic"
+  ],
+  "modules": [
+    {
+      "path": "human_sort/server.py",
+      "description": "FastAPI application setup with CORS middleware, static file serving, and route integration for a mobile-friendly labeling web app."
+    },
+    {
+      "path": "human_sort/models.py",
+      "description": "Peewee ORM models defining the database schema for users, sessions, groups, datasets, samples, labels, assignments, and progress cursors."
+    },
+    {
+      "path": "human_sort/database.py",
+      "description": "Database initialization, migrations, and setup including default admin creation and health checks."
+    },
+    {
+      "path": "human_sort/auth.py",
+      "description": "Session-based authentication with bcrypt password hashing, session validation, user management, and FastAPI dependency injection."
+    },
+    {
+      "path": "human_sort/selector.py",
+      "description": "Core sample selection logic for labeling modes supporting both ONCE_PER_USER and ONCE_PER_SAMPLE with cursor-based resume functionality."
+    },
+    {
+      "path": "human_sort/cli.py",
+      "description": "Command-line interface providing database initialization, status checks, project management, user generation, and server startup."
+    },
+    {
+      "path": "human_sort/management.py",
+      "description": "Utilities for project creation from JSONL files, automatic user generation with secure credentials, and group assignment."
+    },
+    {
+      "path": "human_sort/config.py",
+      "description": "Configuration management with environment variable and YAML file support for server, security, and session settings."
+    },
+    {
+      "path": "human_sort/api/routes.py",
+      "description": "Main API router that combines authentication, admin, labeling, progress, and user management sub-routers with appropriate prefixes."
+    },
+    {
+      "path": "human_sort/api/labeling.py",
+      "description": "Labeling workflow API endpoints for fetching next samples and submitting labels with validation and authorization checks."
+    },
+    {
+      "path": "human_sort/api/auth.py",
+      "description": "Authentication API endpoints for user login, logout, and profile retrieval using session-based authentication."
+    },
+    {
+      "path": "human_sort/api/admin.py",
+      "description": "Admin API endpoints for managing projects, datasets, users, groups, and data export functionality."
+    },
+    {
+      "path": "human_sort/api/progress.py",
+      "description": "Progress tracking API endpoints providing labeling statistics and completion metrics for users and administrators."
+    },
+    {
+      "path": "human_sort/api/users.py",
+      "description": "User management API endpoints for profile updates and user preference handling."
+    }
+  ]
+}
