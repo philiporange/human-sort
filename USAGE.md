@@ -12,21 +12,21 @@ pip install -e .
 human-sort start
 
 # Open http://localhost:8000 in your browser
-# Default admin credentials will be printed to the console
+# Default admin credentials are printed to the console on first run
 ```
 
 ## Installation
 
 ### Prerequisites
 
-- Python 3.8 or higher
-- pip package manager
+- Python 3.10 or higher
+- `pip`
 
 ### Install from source
 
 ```bash
 git clone <repository-url>
-cd human-sort
+cd human_sort
 pip install -e .
 ```
 
@@ -42,7 +42,7 @@ pip install -r requirements.txt
 human-sort status
 ```
 
-Expected output:
+Example output:
 ```
 Checking Human Sort status...
 Database accessible: YES
@@ -50,72 +50,94 @@ Tables exist: YES
 User count: 1
 ```
 
-## Basic Usage
+## CLI Reference
 
 ### Starting the Server
 
-**Default settings:**
 ```bash
+# Default settings (0.0.0.0:8000)
 human-sort start
-```
 
-Server starts at `http://0.0.0.0:8000`
-
-**Custom host and port:**
-```bash
+# Custom host and port
 human-sort start --host 127.0.0.1 --port 3000
-```
 
-**Development mode with auto-reload:**
-```bash
+# Development mode with auto-reload
 human-sort start --reload
-```
 
-**Alternative: Run as Python module**
-```bash
+# Equivalent: run as a Python module (starts server on 0.0.0.0:8000)
 python -m human_sort
 ```
 
-### First Time Setup
+Running `human-sort` with no subcommand also starts the server on `0.0.0.0:8000`.
 
-On first run, a default admin account is automatically created:
+### First-Time Setup
+
+When the server starts (or when `human-sort init` is run) and no users exist in the database, a default admin account is created and printed to the console:
 
 ```
 ============================================================
 HUMAN SORT - DEFAULT ADMIN CREATED
 ============================================================
 Email:    admin@example.com
-Password: aB3$xK9#mP2%
+Password: <12-char generated password>
 Groups:   default
 ============================================================
 IMPORTANT: Save these credentials and change the password!
 ============================================================
 ```
 
-### Creating a Project from JSONL
+### Database and Admin Commands
 
-**Prepare your JSONL file** (`my_data.jsonl`):
+```bash
+# Initialize directories, database tables, migrations, and default admin (if no users exist)
+human-sort init
+
+# Check database accessibility, tables, and user count
+human-sort status
+
+# Create default admin user (only succeeds if no users exist yet)
+human-sort create-admin
+```
+
+### Generating Labeler Accounts
+
+`human-sort users generate` creates between 1 and 100 non-admin users with random passwords and emails of the form `<base_username>_<6chars>@humansort.local`. If the target group does not exist yet, it is created automatically.
+
+```bash
+# Generate 5 users in the "labelers" group
+human-sort users generate 5 --group labelers --base-username reviewer
+
+# Generate 10 users and save credentials to a file
+human-sort users generate 10 --group labelers --save-to credentials.txt
+```
+
+Flags:
+- `count` (required, int): Number of users to create (`1`–`100`).
+- `--group` (default: `default`): Group name.
+- `--base-username` (default: `labeler`): Prefix for generated usernames.
+- `--save-to`: Optional file path to write generated credentials.
+
+### Managing Projects
+
+Prepare a UTF-8 `.jsonl` file with one JSON object per line (`my_data.jsonl`):
+
 ```jsonl
 {"text": "This is a great product!", "url": "https://example.com/image1.jpg"}
 {"text": "Terrible experience", "url": "https://example.com/image2.jpg"}
 {"text": "Average quality", "url": "https://example.com/image3.jpg"}
 ```
 
-**Create the project:**
+**Create a project:**
+
 ```bash
-human-sort project create "Product Reviews" my_data.jsonl --description "Customer review classification"
+human-sort project create "Product Reviews" my_data.jsonl \
+  --description "Customer review classification"
 ```
 
-Output:
-```
-Creating project 'Product Reviews' from 'my_data.jsonl'...
-Project created successfully!
-  Name: Product Reviews
-  Samples: 3
-  ID: 1
-```
+**Create and assign to an existing group:**
 
-**Create and assign to a group simultaneously:**
+Note that `--assign-to` requires the group to already exist (for example, created via `human-sort users generate --group labelers` or `POST /admin/groups`).
+
 ```bash
 human-sort project create "Product Reviews" my_data.jsonl \
   --assign-to labelers \
@@ -123,99 +145,56 @@ human-sort project create "Product Reviews" my_data.jsonl \
   --categories "positive,negative,neutral"
 ```
 
-### Generating Labeler Accounts
-
-**Generate 5 users for a labeling group:**
-```bash
-human-sort users generate 5 --group labelers --base-username reviewer
-```
-
-Output:
-```
-============================================================
-🚀 GENERATED USER CREDENTIALS
-============================================================
-Username             Email                          Password        Group
---------------------------------------------------------------------------------
-reviewer_a3k9x2      reviewer_a3k9x2@humansort.local  xP9$mK2#bL5%   labelers
-reviewer_b7m4n8      reviewer_b7m4n8@humansort.local  nR3@vX8$tK1#   labelers
-reviewer_c2p6q5      reviewer_c2p6q5@humansort.local  mB7!wJ4$rN9%   labelers
-reviewer_d9k3v7      reviewer_d9k3v7@humansort.local  pL2#xM6$qT8@   labelers
-reviewer_e4h8z1      reviewer_e4h8z1@humansort.local  kN5!bV9$wR3#   labelers
-============================================================
-⚠️  IMPORTANT: Save these credentials! They cannot be recovered.
-============================================================
-```
-
-**Save credentials to a file:**
-```bash
-human-sort users generate 10 --group labelers --save-to credentials.txt
-```
-
-### Managing Projects
+Flags for `project create`:
+- `name` (required): Unique project name (max 100 characters).
+- `file` (required): Path to a `.jsonl` file.
+- `--description`: Optional project description.
+- `--assign-to`: Optional existing group name to assign immediately.
+- `--mode`: `ONCE_PER_USER` (default) or `ONCE_PER_SAMPLE`.
+- `--categories`: Comma-separated category list (defaults to `accept,reject`).
 
 **List all projects:**
+
 ```bash
 human-sort project list
 ```
 
-Output:
-```
-Found 2 project(s):
---------------------------------------------------------------------------------
-Name                 Samples    Labels     Groups               Description
---------------------------------------------------------------------------------
-Product Reviews      150        45         labelers             Customer review...
-Image Classification 1000       500        annotators           Product images
---------------------------------------------------------------------------------
-```
-
 **Show project details:**
+
 ```bash
 human-sort project show "Product Reviews"
 ```
 
-Output:
-```
-Project: Product Reviews
-ID: 1
-Description: Customer review classification
-Total Samples: 150
-Total Labels: 45
+**Assign an existing project to an existing group:**
 
-Group Assignments:
-  - labelers (ONCE_PER_USER) - Categories: positive, negative, neutral
-```
-
-**Assign existing project to a group:**
 ```bash
 human-sort project assign "Product Reviews" annotators \
   --mode ONCE_PER_SAMPLE \
   --categories "accept,reject"
 ```
 
-### Database Management
+Flags for `project assign`:
+- `project` (required): Existing project name.
+- `group` (required): Existing group name.
+- `--mode`: `ONCE_PER_USER` (default) or `ONCE_PER_SAMPLE`.
+- `--categories`: Comma-separated category list (defaults to `accept,reject`).
 
-**Initialize or reset database:**
-```bash
-human-sort init
-```
+## Web UI Pages
 
-**Check application status:**
-```bash
-human-sort status
-```
+The FastAPI server serves static HTML pages from `human_sort/static/`:
 
-**Create additional admin user:**
-```bash
-human-sort create-admin
-```
+- `/` and `/login` (`index.html`) - Login and home page
+- `/classify` (`classify.html`) - Sample labeling interface (supports buttons and swipe gestures)
+- `/projects` (`projects.html`) - Project management interface
+- `/users` (`users.html`) - User management interface
 
-## API Reference
+## REST API Reference
 
-### Authentication API
+Authentication uses an HTTP-only session cookie named `session` (30-day expiration, `SameSite=Lax`).
 
-**POST /auth/register**
+### Authentication (`/auth`)
+
+**`POST /auth/register`**
 
 Register a new user account.
 
@@ -228,6 +207,7 @@ Request:
   "is_admin": false
 }
 ```
+Validation: `password` min 8 characters; `display_name` 1–100 non-whitespace characters.
 
 Response:
 ```json
@@ -237,9 +217,9 @@ Response:
 }
 ```
 
-**POST /auth/login**
+**`POST /auth/login`**
 
-Authenticate and create session.
+Authenticate and set the `session` cookie.
 
 Request:
 ```json
@@ -258,11 +238,9 @@ Response:
 }
 ```
 
-Session cookie is automatically set (HTTP-only, 30-day expiration).
+**`POST /auth/logout`** (Authenticated)
 
-**POST /auth/logout**
-
-Logout and invalidate session.
+Delete the current session and clear the `session` cookie.
 
 Response:
 ```json
@@ -271,9 +249,9 @@ Response:
 }
 ```
 
-**GET /auth/me**
+**`GET /auth/me`** (Authenticated)
 
-Get current user information.
+Get the current authenticated user's profile.
 
 Response:
 ```json
@@ -285,15 +263,15 @@ Response:
 }
 ```
 
-### Labeling API
+### Labeling (`/label`)
 
-**GET /label/next**
+**`GET /label/next`** (Authenticated)
 
-Get the next sample to label.
+Get the next unlabeled sample for the current user in a dataset/group.
 
-Parameters:
-- `dataset_id` (int): Dataset ID
-- `group_id` (int): Group ID
+Query parameters:
+- `dataset_id` (int)
+- `group_id` (int)
 
 Response (sample available):
 ```json
@@ -311,14 +289,14 @@ Response (sample available):
 }
 ```
 
-Response (all done):
+Response (all samples completed):
 ```json
 {
   "done": true
 }
 ```
 
-**POST /label/submit**
+**`POST /label/submit`** (Authenticated)
 
 Submit a label for a sample.
 
@@ -335,6 +313,7 @@ Request:
   }
 }
 ```
+`metadata` is optional. Returns `409` if the sample was already labeled by this user (or by any user in `ONCE_PER_SAMPLE` mode).
 
 Response:
 ```json
@@ -343,11 +322,11 @@ Response:
 }
 ```
 
-### User API
+### User (`/user`)
 
-**GET /user/groups**
+**`GET /user/groups`** (Authenticated)
 
-Get groups the current user belongs to.
+Get group names the current user belongs to.
 
 Response:
 ```json
@@ -357,9 +336,9 @@ Response:
 }
 ```
 
-**GET /user/projects**
+**`GET /user/projects`** (Authenticated)
 
-Get projects accessible to current user.
+Get projects accessible to the current user through their group memberships.
 
 Response:
 ```json
@@ -383,15 +362,13 @@ Response:
 }
 ```
 
-### Progress API
+### Progress (`/progress`)
 
-**GET /progress/user**
+**`GET /progress/user`** (Authenticated)
 
-Get current user's labeling progress.
+Get the current user's labeling progress for a dataset and group.
 
-Parameters:
-- `dataset_id` (int): Dataset ID
-- `group_id` (int): Group ID
+Query parameters: `dataset_id` (int), `group_id` (int).
 
 Response:
 ```json
@@ -401,13 +378,11 @@ Response:
 }
 ```
 
-**GET /progress/group** (Admin only)
+**`GET /progress/group`** (Admin only)
 
-Get group's overall progress.
+Get distinct labeled sample count for a group on a dataset.
 
-Parameters:
-- `dataset_id` (int): Dataset ID
-- `group_id` (int): Group ID
+Query parameters: `dataset_id` (int), `group_id` (int).
 
 Response:
 ```json
@@ -417,44 +392,48 @@ Response:
 }
 ```
 
-### Admin API
+### Admin (`/admin`)
 
-**GET /admin/projects**
+All `/admin/*` endpoints require an authenticated admin user (`403` otherwise).
 
-List all projects (admin only).
+**`GET /admin/projects`**
+
+List all projects with sample/label counts and group assignments.
+
+**`GET /admin/projects/{project_name}`**
+
+Get detailed information for a single project by name (`404` if not found).
 
 Response:
 ```json
 {
   "ok": true,
-  "projects": [
-    {
-      "id": 1,
-      "name": "Product Reviews",
-      "description": "Customer reviews",
-      "total_samples": 150,
-      "total_labels": 45,
-      "assignments": [
-        {
-          "group_id": 2,
-          "group_name": "labelers",
-          "mode": "ONCE_PER_USER",
-          "categories": ["positive", "negative", "neutral"]
-        }
-      ]
-    }
-  ]
+  "project": {
+    "id": 1,
+    "name": "Product Reviews",
+    "description": "Customer reviews",
+    "total_samples": 150,
+    "total_labels": 45,
+    "assignments": [
+      {
+        "group_id": 2,
+        "group_name": "labelers",
+        "mode": "ONCE_PER_USER",
+        "categories": ["positive", "negative", "neutral"]
+      }
+    ]
+  }
 }
 ```
 
-**POST /admin/projects/create**
+**`POST /admin/projects/create`**
 
-Create a new project from JSONL file (admin only).
+Create a project from an uploaded `.jsonl` file (max 100 MB, UTF-8).
 
-Request (multipart/form-data):
-- `name`: Project name (string)
-- `description`: Project description (string, optional)
-- `file`: JSONL file upload
+Request (`multipart/form-data`):
+- `name` (string, 1–100 chars)
+- `description` (string, optional, max 500 chars)
+- `file` (`.jsonl` file upload)
 
 Response:
 ```json
@@ -466,9 +445,9 @@ Response:
 }
 ```
 
-**POST /admin/projects/assign**
+**`POST /admin/projects/assign`**
 
-Assign a project to a group (admin only).
+Assign an existing project to an existing group by name.
 
 Request:
 ```json
@@ -479,6 +458,7 @@ Request:
   "categories": ["positive", "negative", "neutral"]
 }
 ```
+`categories` is optional (2–10 non-empty items; defaults to `["accept", "reject"]`).
 
 Response:
 ```json
@@ -487,9 +467,9 @@ Response:
 }
 ```
 
-**PUT /admin/projects/assignments/update**
+**`PUT /admin/projects/assignments/update`**
 
-Update an existing assignment (admin only).
+Update the labeling mode and categories of an existing project/group assignment.
 
 Request:
 ```json
@@ -509,9 +489,9 @@ Response:
 }
 ```
 
-**POST /admin/users/generate**
+**`POST /admin/users/generate`**
 
-Generate multiple labeling users (admin only).
+Generate 1–100 labeling users in a group (creates the group if it does not exist).
 
 Request:
 ```json
@@ -541,427 +521,296 @@ Response:
 }
 ```
 
-**GET /admin/users**
+**`GET /admin/users`**
 
-List all users (admin only).
+List all users and their group memberships.
 
-Response:
-```json
-{
-  "ok": true,
-  "users": [
-    {
-      "id": 1,
-      "email": "admin@example.com",
-      "display_name": "Default Admin",
-      "is_admin": true,
-      "groups": ["default"]
-    }
-  ]
-}
-```
+**`POST /admin/groups`**
 
-**POST /admin/groups**
+Create a new group.
 
-Create a new group (admin only).
+Request: `{"name": "annotators"}`
+Response: `{"ok": true, "group_id": 3}`
+
+**`POST /admin/groups/add-user`**
+
+Add a user to a group by ID (no-op if already a member).
 
 Request:
 ```json
 {
-  "name": "annotators"
+  "group_id": 3,
+  "user_id": 5
 }
 ```
+Response: `{"ok": true}`
+
+**`POST /admin/datasets/upload`**
+
+Upload a `.jsonl` file (max 100 MB), save a copy to `UPLOADS_DIR`, and create a dataset.
+
+Request (`multipart/form-data`):
+- `name` (string, 1–100 chars)
+- `description` (string, optional)
+- `file` (`.jsonl` file upload)
 
 Response:
 ```json
 {
   "ok": true,
-  "group_id": 3
+  "dataset_id": 1,
+  "total_samples": 150
 }
 ```
 
-**GET /admin/export/jsonl**
+**`POST /admin/datasets/assign`**
 
-Export labeled data as JSONL (admin only).
+Assign a dataset to a group by numeric IDs.
 
-Parameters:
-- `dataset_id` (int): Dataset ID
-- `group_name` (string): Group name
-- `category_filter` (string, optional): Filter by category
+Request:
+```json
+{
+  "dataset_id": 1,
+  "group_id": 3,
+  "mode": "ONCE_PER_USER",
+  "categories": ["accept", "reject"]
+}
+```
+Response: `{"ok": true}`
 
-Response: JSONL file download
+**`GET /admin/export/jsonl`**
 
-Example output:
+Download labeled data as JSONL.
+
+Query parameters:
+- `dataset_id` (int)
+- `group_name` (string)
+- `category_filter` (string, optional)
+
+Example output line:
 ```jsonl
 {"sample_id": 1, "dataset_id": 1, "group_id": 2, "group_name": "labelers", "category": "positive", "payload": {"text": "Great!"}}
-{"sample_id": 2, "dataset_id": 1, "group_id": 2, "group_name": "labelers", "category": "negative", "payload": {"text": "Bad"}}
 ```
+Includes `"metadata"` when present on the label.
 
-**GET /admin/export/partial-classification**
+**`GET /admin/export/partial-classification`**
 
-Export including unlabeled samples (admin only).
+Download all samples for a dataset/group, marking unlabeled samples as `"category": "unsorted"` and `"labeled": false` (when `include_unsorted=true`).
 
-Parameters:
-- `dataset_id` (int): Dataset ID
-- `group_name` (string): Group name
-- `include_unsorted` (bool, default: true): Include unlabeled samples
+Query parameters:
+- `dataset_id` (int)
+- `group_name` (string)
+- `include_unsorted` (bool, default: `true`)
 
-Response: JSONL file with labeled and unlabeled samples
+**`GET /admin/export/summary`**
 
-Example:
-```jsonl
-{"sample_id": 1, "category": "positive", "payload": {"text": "Great!"}, "labeled": true, "user_id": 5}
-{"sample_id": 2, "category": "unsorted", "payload": {"text": "Unknown"}, "labeled": false}
-```
+Download all labels for a dataset/group with `sample_id`, `category`, `payload`, and `metadata` (including `user_id` plus any submitted label metadata).
 
-**GET /admin/export/summary**
+Query parameters: `dataset_id` (int), `group_name` (string).
 
-Export summary of all classifications (admin only).
+**`GET /admin/export/category`**
 
-Parameters:
-- `dataset_id` (int): Dataset ID
-- `group_name` (string): Group name
+Download only the original `payload` JSON objects for samples labeled with a specific category.
 
-Response: JSONL file with all labels and metadata
+Query parameters: `dataset_id` (int), `group_name` (string), `category` (string).
 
-**GET /admin/export/category**
+## Python API
 
-Export samples of a specific category (admin only).
+You can also call the management, database, and authentication modules directly from Python:
 
-Parameters:
-- `dataset_id` (int): Dataset ID
-- `group_name` (string): Group name
-- `category` (string): Category to export
+```python
+from human_sort.database import initialize_application, check_database_health
+from human_sort.management import (
+    create_labeling_users,
+    create_project_from_jsonl,
+    assign_project_to_group,
+    get_project_info,
+    list_projects,
+)
 
-Response: JSONL file containing only the payload objects
+# Initialize database and directories
+initialize_application()
 
-Example:
-```jsonl
-{"text": "This is great!", "url": "https://example.com/1.jpg"}
-{"text": "Amazing product", "url": "https://example.com/5.jpg"}
+# Generate users (also creates the group if needed)
+users = create_labeling_users(count=3, group_name="labelers", base_username="reviewer")
+
+# Create a project from JSONL text
+with open("my_data.jsonl", "r", encoding="utf-8") as f:
+    dataset, sample_count = create_project_from_jsonl(
+        name="Product Reviews",
+        jsonl_content=f.read(),
+        description="Customer review classification",
+    )
+
+# Assign to group
+assign_project_to_group(
+    project_name="Product Reviews",
+    group_name="labelers",
+    mode="ONCE_PER_USER",
+    categories=["positive", "negative", "neutral"],
+)
+
+# Inspect projects
+print(get_project_info("Product Reviews"))
+print(list_projects())
 ```
 
 ## Configuration
 
-Human Sort uses a hierarchical configuration system:
+Configuration is resolved in priority order (highest to lowest):
 
-1. Environment variables (highest priority)
-2. `.env` file in current directory
-3. `~/.human_sort/settings.yaml`
-4. Code defaults (lowest priority)
+1. Environment variables
+2. `.env` file in the current directory or parent directory (`../.env`)
+3. `~/.human_sort/settings.yaml` (lowercase keys)
+4. Code defaults
 
-### Environment Variables
+### Configuration Variables
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `HOST` | `0.0.0.0` | Server bind address |
-| `PORT` | `8000` | Server port |
-| `DEBUG` | `false` | Enable debug mode |
-| `DATA_DIR` | `~/.human_sort` | Data storage directory |
-| `SESSION_MAX_AGE_DAYS` | `30` | Session expiration in days |
-| `COOKIE_SECURE` | `false` | Require HTTPS for cookies |
+| Variable | `settings.yaml` key | Default | Description |
+|----------|---------------------|---------|-------------|
+| `HOST` | `host` | `0.0.0.0` | Default server bind address |
+| `PORT` | `port` | `8000` | Default server port |
+| `DEBUG` | `debug` | `false` | Enable debug mode (`true`/`1`/`yes`) |
+| `COOKIE_SECURE` | `cookie_secure` | `false` | Require HTTPS for the `session` cookie |
+| `LOG_LEVEL` | `log_level` | `INFO` | Logging level |
+| `DATA_DIR` | *(env / `.env` only)* | `~/.human_sort` | Directory for `database.db`, `uploads/`, and `exports/` |
 
-### Using .env file
+Session settings (`SESSION_COOKIE_NAME = "session"` and `SESSION_MAX_AGE_DAYS = 30`) are constants in `human_sort/config.py`.
 
-Create a `.env` file in your project directory:
+Note: `human-sort start` accepts `--host` (default `0.0.0.0`) and `--port` (default `8000`) directly on the CLI, which override `HOST` and `PORT`.
+
+### Example `.env`
 
 ```env
 HOST=127.0.0.1
 PORT=3000
 DEBUG=true
+COOKIE_SECURE=false
+LOG_LEVEL=INFO
 DATA_DIR=/var/lib/human_sort
-SESSION_MAX_AGE_DAYS=7
 ```
 
-### Using settings.yaml
+### Example `~/.human_sort/settings.yaml`
 
-Create `~/.human_sort/settings.yaml`:
+Keys in `settings.yaml` must be lowercase:
 
 ```yaml
-HOST: 127.0.0.1
-PORT: 3000
-DEBUG: true
-DATA_DIR: /var/lib/human_sort
-SESSION_MAX_AGE_DAYS: 7
+host: 127.0.0.1
+port: 3000
+debug: true
+cookie_secure: false
+log_level: INFO
 ```
 
-### Database Location
+### Data and Database Paths
 
-By default, the SQLite database is stored at:
-```
-~/.human_sort/human_sort.db
-```
+By default, Human Sort stores files under `~/.human_sort/`:
 
-To change this, set the `DATA_DIR` environment variable:
+- `~/.human_sort/database.db` - SQLite database (WAL mode)
+- `~/.human_sort/uploads/` - Uploaded dataset files (from `/admin/datasets/upload`)
+- `~/.human_sort/exports/` - Exports directory
+
+To use a custom location:
+
 ```bash
 export DATA_DIR=/custom/path
 human-sort start
 ```
 
-## Common Patterns
-
-### Pattern 1: Binary Classification Workflow
-
-**Setup:**
-```bash
-# Create project with accept/reject categories
-human-sort project create "Image Quality" images.jsonl \
-  --assign-to reviewers \
-  --mode ONCE_PER_SAMPLE \
-  --categories "accept,reject"
-
-# Generate 5 reviewers
-human-sort users generate 5 --group reviewers --save-to creds.txt
-```
-
-**Labeling on mobile:**
-- Swipe right for "accept"
-- Swipe left for "reject"
-- Tap buttons for desktop
-
-**Export results:**
-```bash
-curl "http://localhost:8000/admin/export/category?dataset_id=1&group_name=reviewers&category=accept" \
-  -H "Cookie: session_id=..." > accepted.jsonl
-```
-
-### Pattern 2: Multi-Category Classification
-
-**Setup:**
-```bash
-# Create project with custom categories
-human-sort project create "Support Tickets" tickets.jsonl \
-  --assign-to support \
-  --mode ONCE_PER_USER \
-  --categories "bug,feature,question,spam"
-```
-
-Each labeler will classify all samples once.
-
-### Pattern 3: Multiple Annotators Per Sample
-
-**Setup for agreement calculation:**
-```bash
-# Assign same project to multiple groups
-human-sort project assign "Legal Docs" group_a --mode ONCE_PER_USER
-human-sort project assign "Legal Docs" group_b --mode ONCE_PER_USER
-human-sort project assign "Legal Docs" group_c --mode ONCE_PER_USER
-```
-
-Each group labels all samples independently. Calculate inter-annotator agreement from exports.
-
-### Pattern 4: Progressive Labeling
-
-**Start with small batch:**
-```bash
-# Initial 100 samples
-human-sort project create "Batch1" batch1.jsonl --assign-to labelers
-```
-
-**Monitor progress via API:**
-```python
-import requests
-
-response = requests.get(
-    "http://localhost:8000/progress/group",
-    params={"dataset_id": 1, "group_id": 1},
-    cookies={"session_id": "..."}
-)
-print(f"Progress: {response.json()['labeled_samples']}/{response.json()['total']}")
-```
-
-**Add more samples when ready:**
-```bash
-human-sort project create "Batch2" batch2.jsonl --assign-to labelers
-```
-
-### Pattern 5: Custom Label Metadata
-
-**Submit labels with timing information:**
-```python
-import requests
-import time
-
-start = time.time()
-# User makes decision...
-elapsed_ms = int((time.time() - start) * 1000)
-
-requests.post(
-    "http://localhost:8000/label/submit",
-    json={
-        "sample_id": 123,
-        "dataset_id": 1,
-        "group_id": 2,
-        "category": "accept",
-        "metadata": {
-            "time_spent_ms": elapsed_ms,
-            "confidence": "high",
-            "notes": "Clear positive sentiment"
-        }
-    },
-    cookies={"session_id": "..."}
-)
-```
-
-Metadata is preserved in exports for analysis.
-
 ## Examples
 
 ### Example 1: Setting Up a Text Classification Task
 
-**Prepare data** (`reviews.jsonl`):
+Prepare `reviews.jsonl`:
 ```jsonl
 {"id": 1, "text": "Best product ever! Highly recommend.", "source": "amazon"}
 {"id": 2, "text": "Broke after one day. Waste of money.", "source": "amazon"}
 {"id": 3, "text": "It's okay, nothing special.", "source": "ebay"}
 ```
 
-**Create and deploy:**
+Create the group/users, create the project, and start the server:
 ```bash
-# Start server
-human-sort start &
-
-# Initialize
+# Initialize database
 human-sort init
 
-# Create project
+# Generate 3 labelers (also creates the "labelers" group)
+human-sort users generate 3 --group labelers --save-to team_credentials.txt
+
+# Create project and assign to "labelers"
 human-sort project create "Product Sentiment" reviews.jsonl \
   --description "Classify product reviews" \
   --assign-to labelers \
   --mode ONCE_PER_USER \
   --categories "positive,negative,neutral"
 
-# Generate labelers
-human-sort users generate 3 --group labelers --save-to team_credentials.txt
-
-# Share credentials from team_credentials.txt with labelers
-cat team_credentials.txt
+# Start server
+human-sort start
 ```
 
-**Labelers login and classify:**
-1. Open `http://localhost:8000`
-2. Login with provided credentials
-3. Select "Product Sentiment" project
-4. Classify samples using buttons or swipes
-
-**Export results:**
+Export results after labeling (after logging in as admin and saving cookies to `cookies.txt`):
 ```bash
-# Get all labeled data
+# Login as admin and store session cookie
+curl -c cookies.txt -X POST http://localhost:8000/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email": "admin@example.com", "password": "admin_password_here"}'
+
+# Export all labeled data
 curl -b cookies.txt "http://localhost:8000/admin/export/jsonl?dataset_id=1&group_name=labelers" > results.jsonl
 
-# Get only positive reviews
+# Export only positive reviews (payloads only)
 curl -b cookies.txt "http://localhost:8000/admin/export/category?dataset_id=1&group_name=labelers&category=positive" > positive.jsonl
 ```
 
-### Example 2: Python Script Integration
-
-**Automated labeling workflow:**
+### Example 2: Python HTTP Client Workflow
 
 ```python
 import requests
-import json
 
 BASE_URL = "http://localhost:8000"
 
-# Login as admin
 session = requests.Session()
-response = session.post(f"{BASE_URL}/auth/login", json={
+session.post(f"{BASE_URL}/auth/login", json={
     "email": "admin@example.com",
-    "password": "admin_password_here"
-})
-print(f"Login: {response.json()}")
+    "password": "admin_password_here",
+}).raise_for_status()
 
-# Create project programmatically
-with open("data.jsonl", "r") as f:
-    files = {"file": ("data.jsonl", f, "application/jsonlines")}
-    data = {
-        "name": "My Project",
-        "description": "Automated project creation"
-    }
-    response = session.post(f"{BASE_URL}/admin/projects/create", data=data, files=files)
-    project = response.json()
-    print(f"Created project: {project}")
+# Upload and create project
+with open("data.jsonl", "rb") as f:
+    resp = session.post(
+        f"{BASE_URL}/admin/projects/create",
+        data={"name": "My Project", "description": "Automated project creation"},
+        files={"file": ("data.jsonl", f, "application/jsonlines")},
+    )
+    resp.raise_for_status()
+    project = resp.json()
 
-# Generate users
-response = session.post(f"{BASE_URL}/admin/users/generate", json={
+# Generate workers (creates "workers" group)
+resp = session.post(f"{BASE_URL}/admin/users/generate", json={
     "count": 5,
     "group_name": "workers",
-    "base_username": "worker"
+    "base_username": "worker",
 })
-users = response.json()["users"]
-print(f"Generated {len(users)} users")
+resp.raise_for_status()
 
-# Assign project
-response = session.post(f"{BASE_URL}/admin/projects/assign", json={
+# Assign project to group
+session.post(f"{BASE_URL}/admin/projects/assign", json={
     "project_name": "My Project",
     "group_name": "workers",
     "mode": "ONCE_PER_SAMPLE",
-    "categories": ["good", "bad"]
-})
-print(f"Assignment: {response.json()}")
+    "categories": ["good", "bad"],
+}).raise_for_status()
 
-# Check progress later
-response = session.get(f"{BASE_URL}/progress/group", params={
+# Export labeled data
+resp = session.get(f"{BASE_URL}/admin/export/jsonl", params={
     "dataset_id": project["project_id"],
-    "group_id": 1  # workers group ID
+    "group_name": "workers",
 })
-progress = response.json()
-print(f"Progress: {progress['labeled_samples']}/{progress['total']}")
-
-# Export when complete
-response = session.get(f"{BASE_URL}/admin/export/jsonl", params={
-    "dataset_id": project["project_id"],
-    "group_name": "workers"
-})
-with open("labeled_output.jsonl", "w") as f:
-    f.write(response.text)
+resp.raise_for_status()
+with open("labeled_output.jsonl", "w", encoding="utf-8") as f:
+    f.write(resp.text)
 ```
 
-### Example 3: Image Classification with URLs
-
-**Prepare data** (`images.jsonl`):
-```jsonl
-{"url": "https://example.com/cat1.jpg", "filename": "cat1.jpg"}
-{"url": "https://example.com/dog1.jpg", "filename": "dog1.jpg"}
-{"url": "https://example.com/cat2.jpg", "filename": "cat2.jpg"}
-```
-
-**Setup:**
-```bash
-human-sort project create "Pet Classification" images.jsonl \
-  --assign-to annotators \
-  --mode ONCE_PER_USER \
-  --categories "cat,dog,other"
-
-human-sort users generate 2 --group annotators
-```
-
-The web interface automatically renders image URLs from the `url` field. Labelers will see the images and can swipe/click to classify.
-
-### Example 4: Quality Control with Multiple Reviewers
-
-**Setup:**
-```bash
-# First pass: quick classification
-human-sort project create "Documents" docs.jsonl \
-  --assign-to first_pass \
-  --mode ONCE_PER_SAMPLE
-
-human-sort users generate 10 --group first_pass
-
-# Second pass: quality review
-human-sort project assign "Documents" reviewers \
-  --mode ONCE_PER_USER
-
-human-sort users generate 2 --group reviewers
-```
-
-First pass: each document gets one label (fast).
-Second pass: reviewers check all documents (quality control).
-
-### Example 5: Resumable Progress
-
-Users can stop and resume labeling:
+### Example 3: Resumable Labeling via API
 
 ```python
 import requests
@@ -969,175 +818,112 @@ import requests
 session = requests.Session()
 session.post("http://localhost:8000/auth/login", json={
     "email": "labeler_a3k9x2@humansort.local",
-    "password": "xP9$mK2#bL5%"
-})
+    "password": "generated_password",
+}).raise_for_status()
 
-# Get next sample (resumes from where user left off)
-response = session.get("http://localhost:8000/label/next", params={
+resp = session.get("http://localhost:8000/label/next", params={
     "dataset_id": 1,
-    "group_id": 2
+    "group_id": 2,
 })
+sample = resp.json()
 
-sample = response.json()
 if not sample["done"]:
-    print(f"Sample {sample['sample']['id']}: {sample['sample']['payload']}")
-
-    # Submit label
     session.post("http://localhost:8000/label/submit", json={
         "sample_id": sample["sample"]["id"],
         "dataset_id": 1,
         "group_id": 2,
-        "category": "positive"
-    })
+        "category": "positive",
+        "metadata": {"confidence": "high"},
+    }).raise_for_status()
 ```
 
-The cursor system tracks progress per user, so they always resume where they stopped.
+If passing a cookie manually instead of using `requests.Session()`, use the cookie name `session`:
+
+```bash
+curl -H "Cookie: session=<token>" "http://localhost:8000/auth/me"
+```
+
+### Example 4: Two-Pass Quality Control
+
+```bash
+# Create groups and users first
+human-sort users generate 10 --group first_pass
+human-sort users generate 2 --group reviewers
+
+# First pass: each document labeled once by any worker
+human-sort project create "Documents" docs.jsonl \
+  --assign-to first_pass \
+  --mode ONCE_PER_SAMPLE
+
+# Second pass: each reviewer labels all documents
+human-sort project assign "Documents" reviewers \
+  --mode ONCE_PER_USER
+```
 
 ## Troubleshooting
 
-### Error: "Database file is locked"
+### Error: `Group '<name>' not found` when assigning a project
 
-**Cause:** Multiple processes accessing the database simultaneously.
+Create the group first, either by generating users for it (`human-sort users generate 1 --group <name>`) or via `POST /admin/groups`, then assign the project.
 
-**Solution:** Stop all Human Sort instances and restart:
+### Error: `Database file is locked`
+
+Stop competing Human Sort processes using the same SQLite database and restart a single instance:
+
 ```bash
 pkill -f human-sort
 human-sort start
 ```
 
-### Error: "Email already exists"
+### Error: `Session expired` or `Not authenticated`
 
-**Cause:** Attempting to create a user with duplicate email.
+Sessions expire after 30 days (`SESSION_MAX_AGE_DAYS = 30`). Re-authenticate via `/auth/login` or the web login page. When using `curl` or custom clients, ensure the cookie is named `session`.
 
-**Solution:** Use the existing user or choose a different email:
-```bash
-human-sort users generate 5 --base-username worker2
-```
+### Error: `Not in this group`
 
-### Error: "Session expired"
-
-**Cause:** Session cookie expired (default: 30 days).
-
-**Solution:** Login again through the web interface or API.
-
-To extend session duration:
-```bash
-export SESSION_MAX_AGE_DAYS=90
-human-sort start
-```
-
-### Error: "Not in this group"
-
-**Cause:** User trying to access a project not assigned to their group.
-
-**Solution:** Add user to the correct group via admin panel or assign project to user's group:
-```bash
-human-sort project assign "My Project" user_group_name
-```
-
-### Issue: No samples appearing for labeling
-
-**Check 1:** Verify project has samples:
-```bash
-human-sort project show "My Project"
-```
-
-**Check 2:** Verify assignment exists:
-```bash
-human-sort project list
-```
-
-**Check 3:** Verify user is in correct group:
-```bash
-# Via API as admin
-curl http://localhost:8000/admin/users -b cookies.txt
-```
+The authenticated user is not a member of the requested `group_id`. Add the user via `POST /admin/groups/add-user` or assign the project to one of the user's groups.
 
 ### Issue: Can't upload JSONL file
 
-**Check 1:** Verify file is valid JSONL (one JSON object per line):
+- File name must end with `.jsonl`.
+- File must be valid UTF-8 and under 100 MB.
+- Each non-empty line must be valid JSON (`project create` fails if more than 10 lines fail JSON parsing).
+
+### Splitting large datasets
+
+If splitting a large JSONL file into smaller batches, ensure each split file has a `.jsonl` extension:
+
 ```bash
-# Test with jq
-cat myfile.jsonl | while read line; do echo "$line" | jq .; done
-```
-
-**Check 2:** Check file size (max 100MB):
-```bash
-ls -lh myfile.jsonl
-```
-
-**Check 3:** Verify UTF-8 encoding:
-```bash
-file myfile.jsonl
-# Should output: UTF-8 Unicode text
-```
-
-### Issue: Performance slow with large datasets
-
-**Solution 1:** Enable database optimizations (already default):
-```python
-# Database uses WAL mode with optimized cache
-# Configuration in human_sort/models.py
-```
-
-**Solution 2:** Limit samples per project:
-```bash
-# Split large files
 split -l 1000 huge.jsonl batch_
-# Create separate projects
-human-sort project create "Batch1" batch_aa --assign-to workers
-human-sort project create "Batch2" batch_ab --assign-to workers
+for f in batch_*; do mv "$f" "$f.jsonl"; done
+human-sort project create "Batch1" batch_aa.jsonl --assign-to workers
 ```
 
-### FAQ
+### Backing up or resetting the database
 
-**Q: Can I change categories after creating a project?**
+The SQLite database is stored at `~/.human_sort/database.db` (or `$DATA_DIR/database.db`):
 
-A: Yes, use the update assignment endpoint:
 ```bash
-curl -X PUT http://localhost:8000/admin/projects/assignments/update \
-  -H "Content-Type: application/json" \
-  -b cookies.txt \
-  -d '{
-    "project_name": "My Project",
-    "group_name": "labelers",
-    "mode": "ONCE_PER_USER",
-    "categories": ["new", "updated", "categories"]
-  }'
+# Backup
+cp ~/.human_sort/database.db ~/backups/human_sort_$(date +%Y%m%d).db
+
+# Delete a project directly via SQLite (CLI deletion is not implemented)
+sqlite3 ~/.human_sort/database.db "DELETE FROM dataset WHERE name='Project Name';"
 ```
 
-**Q: What's the difference between ONCE_PER_USER and ONCE_PER_SAMPLE?**
+### Running behind HTTPS
 
-A:
-- `ONCE_PER_USER`: Each user labels all samples once (use for multiple annotators per sample)
-- `ONCE_PER_SAMPLE`: Each sample is labeled once by any user (use for single annotation per sample)
+Enable secure cookies and bind to localhost behind a TLS-terminating reverse proxy:
 
-**Q: Can I delete or reset a project?**
-
-A: Currently, deletion is not implemented in CLI. Use SQL directly:
-```bash
-sqlite3 ~/.human_sort/human_sort.db "DELETE FROM dataset WHERE name='Project Name';"
-```
-
-**Q: How do I backup my data?**
-
-A: Copy the database file:
-```bash
-cp ~/.human_sort/human_sort.db ~/backups/human_sort_$(date +%Y%m%d).db
-```
-
-**Q: Can I use Human Sort over the internet?**
-
-A: Yes, but enable HTTPS and secure cookies:
 ```bash
 export COOKIE_SECURE=true
-# Use a reverse proxy like nginx with SSL
-human-sort start --host 127.0.0.1
+human-sort start --host 127.0.0.1 --port 8000
 ```
 
-**Q: How do I change admin password?**
+### Resetting a user's password
 
-A: Currently requires direct database access:
+Password updates are not exposed in the CLI or API; update the hash directly in Python:
+
 ```python
 from human_sort.auth import hash_password
 from human_sort.models import User
@@ -1146,15 +932,3 @@ admin = User.get(User.email == "admin@example.com")
 admin.password_hash = hash_password("new_secure_password")
 admin.save()
 ```
-
-**Q: Can I customize the web interface?**
-
-A: Yes, edit HTML files in `human_sort/static/`:
-- `index.html` - Login and home page
-- `classify.html` - Labeling interface
-- `projects.html` - Project management
-- `users.html` - User management
-
-**Q: How do I integrate with external tools?**
-
-A: Use the REST API with any HTTP client. All data is in JSON/JSONL format for easy integration with data pipelines, analysis tools, or ML frameworks.
